@@ -29,6 +29,7 @@ interface MapViewProps {
   selectedRouteId: string | null;
   hoverPoint: HoverRoutePoint | null;
   activePinMode: ActivePinMode;
+  mobileSheetExpanded?: boolean;
   regionBbox?: BoundingBox;
   onMapClick: (coords: LatLng) => void;
   onStartDragEnd: (coords: LatLng) => void;
@@ -99,6 +100,7 @@ export function MapView({
   selectedRouteId,
   hoverPoint,
   activePinMode,
+  mobileSheetExpanded = false,
   regionBbox,
   onMapClick,
   onStartDragEnd,
@@ -113,7 +115,9 @@ export function MapView({
   const turnaroundMarkerRef = useRef<maplibregl.Marker | null>(null);
   const lastFittedRouteKeyRef = useRef<string>('');
 
-  const [legendOpen, setLegendOpen] = useState(true);
+  const [legendOpen, setLegendOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 640 : true,
+  );
   const [locatingUser, setLocatingUser] = useState(false);
   const [gpsToast, setGpsToast] = useState<string | null>(null);
 
@@ -126,6 +130,7 @@ export function MapView({
   const selectedRouteIdRef = useRef(selectedRouteId);
   const hoverPointRef = useRef(hoverPoint);
   const activePinModeRef = useRef(activePinMode);
+  const mobileSheetExpandedRef = useRef(mobileSheetExpanded);
   onMapClickRef.current = onMapClick;
   onSelectRouteRef.current = onSelectRoute;
   onStartDragEndRef.current = onStartDragEnd;
@@ -134,6 +139,7 @@ export function MapView({
   selectedRouteIdRef.current = selectedRouteId;
   hoverPointRef.current = hoverPoint;
   activePinModeRef.current = activePinMode;
+  mobileSheetExpandedRef.current = mobileSheetExpanded;
 
   const syncRouteSources = (
     map: maplibregl.Map,
@@ -395,11 +401,13 @@ export function MapView({
         };
 
         map.on('mouseenter', 'unselected-routes-hitbox', (e) => {
+          if (activePinModeRef.current) return;
           map.getCanvas().style.cursor = 'pointer';
           const id = e.features?.[0]?.properties?.id;
           setHoveredUnselectedRoute(typeof id === 'string' ? id : null);
         });
         map.on('mousemove', 'unselected-routes-hitbox', (e) => {
+          if (activePinModeRef.current) return;
           map.getCanvas().style.cursor = 'pointer';
           const id = e.features?.[0]?.properties?.id;
           setHoveredUnselectedRoute(typeof id === 'string' ? id : null);
@@ -442,9 +450,9 @@ export function MapView({
     map.on('load', ensureRouteLayers);
 
     map.on('click', (e) => {
-      // Unified click handling: check wide hitbox first so clicking near an unselected
-      // variant always switches routes and never falls through to move Start/Target pins.
-      if (styleReadyRef.current && map.getLayer('unselected-routes-hitbox')) {
+      // Unified click handling: when NOT explicitly picking a pin via "Z mapy", check wide
+      // hitbox first so clicking near an unselected variant switches routes instead of moving pins.
+      if (!activePinModeRef.current && styleReadyRef.current && map.getLayer('unselected-routes-hitbox')) {
         const bbox: [maplibregl.PointLike, maplibregl.PointLike] = [
           [e.point.x - 10, e.point.y - 10],
           [e.point.x + 10, e.point.y + 10],
@@ -456,7 +464,7 @@ export function MapView({
           if (map.getLayer('unselected-routes-hover')) {
             map.setFilter('unselected-routes-hover', ['==', ['get', 'id'], '']);
           }
-          map.getCanvas().style.cursor = activePinModeRef.current ? 'crosshair' : '';
+          map.getCanvas().style.cursor = '';
           onSelectRouteRef.current(hit[0].properties.id);
           return;
         }
@@ -641,17 +649,44 @@ export function MapView({
     let hasPoints = false;
     for (const r of currentRoutes) {
       for (const [lng, lat] of r.geometry.coordinates) {
-        bounds.extend([lng, lat]);
-        hasPoints = true;
+        if (Number.isFinite(lng) && Number.isFinite(lat)) {
+          bounds.extend([lng, lat]);
+          hasPoints = true;
+        }
       }
     }
     if (!hasPoints) return;
 
-    const isDesktop = window.innerWidth >= 1024;
+    const canvas = map.getCanvas();
+    const width = canvas.clientWidth || window.innerWidth;
+    const height = canvas.clientHeight || window.innerHeight;
+    const isDesktop = width >= 1024;
+
+    let top = isDesktop ? 56 : Math.min(48, Math.floor(height * 0.12));
+    let bottom = isDesktop
+      ? 56
+      : mobileSheetExpandedRef.current
+        ? Math.min(220, Math.floor(height * 0.38))
+        : 84;
+    let left = isDesktop ? Math.min(456, Math.floor(width * 0.45)) : Math.min(28, Math.floor(width * 0.08));
+    let right = isDesktop ? 56 : Math.min(28, Math.floor(width * 0.08));
+
+    // Strictly clamp total padding so MapLibre fitBounds never throws on tiny/landscape viewports
+    const maxVertPad = Math.max(0, height - 80);
+    if (top + bottom > maxVertPad) {
+      const ratio = maxVertPad > 0 ? maxVertPad / (top + bottom) : 0;
+      top = Math.floor(top * ratio);
+      bottom = Math.floor(bottom * ratio);
+    }
+    const maxHorizPad = Math.max(0, width - 80);
+    if (left + right > maxHorizPad) {
+      const ratio = maxHorizPad > 0 ? maxHorizPad / (left + right) : 0;
+      left = Math.floor(left * ratio);
+      right = Math.floor(right * ratio);
+    }
+
     map.fitBounds(bounds, {
-      padding: isDesktop
-        ? { top: 64, right: 64, bottom: 64, left: 460 }
-        : { top: 56, right: 32, bottom: 260, left: 32 },
+      padding: { top, right, bottom, left },
       maxZoom: 15,
       duration: 600,
     });
@@ -764,9 +799,9 @@ export function MapView({
         </div>
       )}
 
-      {/* Compact Surface Legend overlay */}
+      {/* Compact Surface Legend overlay (works on mobile & desktop, positioned clear of bottom sheet) */}
       {legendOpen && (
-        <div className="pointer-events-auto absolute right-2.5 bottom-16 z-10 hidden rounded-xl border border-slate-200/90 bg-white/95 px-3 py-2.5 shadow-lg backdrop-blur-xs sm:block">
+        <div className="pointer-events-auto absolute top-32 right-12 z-10 rounded-xl border border-slate-200/90 bg-white/95 px-3 py-2.5 shadow-lg backdrop-blur-xs sm:top-auto sm:right-2.5 sm:bottom-16">
           <div className="mb-1.5 text-[10px] font-bold tracking-wider text-slate-500 uppercase">
             Nawierzchnia na mapie
           </div>
@@ -795,7 +830,7 @@ export function MapView({
       )}
 
       {/* Guaranteed visible OpenStreetMap (ODbL) attribution pill */}
-      <div className="pointer-events-auto absolute right-2.5 bottom-2 z-10 rounded-md bg-white/90 px-2 py-0.5 text-[10px] text-slate-600 shadow-xs backdrop-blur-xs">
+      <div className="pointer-events-auto absolute right-2.5 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-10 rounded-md bg-white/90 px-2 py-0.5 text-[10px] text-slate-600 shadow-xs backdrop-blur-xs">
         Dane mapy:{' '}
         <a
           href="https://www.openstreetmap.org/copyright"

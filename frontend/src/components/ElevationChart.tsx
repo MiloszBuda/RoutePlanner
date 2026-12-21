@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Mountain } from 'lucide-react';
 import { SURFACE_META } from '../constants/presets';
 import type { HoverRoutePoint, RouteVariant } from '../types/api';
@@ -24,6 +24,11 @@ export function ElevationChart({
 }: ElevationChartProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<HoverRoutePoint | null>(null);
+
+  // Clear stale hover crosshair whenever selected route changes
+  useEffect(() => {
+    setHover(null);
+  }, [route.id]);
 
   const profile = useMemo(() => buildProfilePoints(route), [route]);
 
@@ -114,6 +119,7 @@ export function ElevationChart({
     const svg = svgRef.current;
     if (!svg || profile.length < 2) return;
     const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0) return;
     const relX = ((clientX - rect.left) / rect.width) * CHART_WIDTH;
     const clampedX = Math.max(PAD_LEFT, Math.min(PAD_LEFT + plotWidth, relX));
     const km = ((clampedX - PAD_LEFT) / plotWidth) * stats.totalKm;
@@ -204,12 +210,11 @@ export function ElevationChart({
           ref={svgRef}
           viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
           className="h-36 w-full cursor-crosshair touch-none"
-          onMouseMove={(e) => handlePointerMove(e.clientX)}
-          onMouseLeave={handleLeave}
-          onTouchMove={(e) => {
-            if (e.touches[0]) handlePointerMove(e.touches[0].clientX);
-          }}
-          onTouchEnd={handleLeave}
+          onPointerDown={(e) => handlePointerMove(e.clientX)}
+          onPointerMove={(e) => handlePointerMove(e.clientX)}
+          onPointerUp={handleLeave}
+          onPointerLeave={handleLeave}
+          onPointerCancel={handleLeave}
           role="img"
           aria-label="Wykres profilu wysokościowego trasy"
         >

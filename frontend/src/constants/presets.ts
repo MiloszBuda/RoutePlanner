@@ -8,6 +8,8 @@ import type {
 
 export const DEFAULT_MAP_CENTER: [number, number] = [22.0047, 50.0375]; // Rzeszów / Podkarpackie
 export const DEFAULT_MAP_ZOOM = 11;
+export const MIN_ROUTE_LENGTH_KM = 1;
+export const MAX_ROUTE_LENGTH_KM = 400;
 
 export interface ActivityPreset {
   id: ActivityType;

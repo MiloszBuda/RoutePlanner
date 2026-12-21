@@ -39,18 +39,23 @@ export function LocationInput({
 
   const containerRef = useRef<HTMLDivElement>(null);
   const skipNextFetchRef = useRef(false);
+  const lastEmittedValueRef = useRef<LocationPoint | null>(value);
+  const biasCenterRef = useRef<LatLng | undefined>(biasCenter);
+  biasCenterRef.current = biasCenter;
 
-  // Sync external changes (e.g. map click, swap, URL load)
+  // Sync external changes (map click, swap, URL load, history load) without clobbering user edits
   useEffect(() => {
-    const nextLabel = value?.label ?? '';
-    if (nextLabel !== query) {
-      skipNextFetchRef.current = true;
-      setQuery(nextLabel);
-      setSuggestions([]);
-      setIsOpen(false);
+    if (value === lastEmittedValueRef.current) {
+      return;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value?.lat, value?.lng, value?.label]);
+    lastEmittedValueRef.current = value;
+    const nextLabel = value?.label ?? '';
+    skipNextFetchRef.current = true;
+    setQuery(nextLabel);
+    setSuggestions([]);
+    setIsOpen(false);
+    setGeoError(null);
+  }, [value]);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -63,7 +68,7 @@ export function LocationInput({
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, []);
 
-  // Debounced Photon autocomplete (350 ms)
+  // Debounced Photon autocomplete (350 ms) — biasCenter read from ref so map moves never trigger re-fetch
   useEffect(() => {
     if (skipNextFetchRef.current) {
       skipNextFetchRef.current = false;
@@ -82,16 +87,18 @@ export function LocationInput({
     const timer = window.setTimeout(async () => {
       setIsSearching(true);
       try {
-        const res = await geocodeSearch(trimmed, biasCenter, controller.signal);
+        const res = await geocodeSearch(trimmed, biasCenterRef.current, controller.signal);
+        if (controller.signal.aborted) return;
         setSuggestions(res.results ?? []);
         setActiveIdx(-1);
         setIsOpen(true);
       } catch (err) {
-        if ((err as Error).name !== 'AbortError') {
-          setSuggestions([]);
-        }
+        if (controller.signal.aborted || (err as Error).name === 'AbortError') return;
+        setSuggestions([]);
       } finally {
-        setIsSearching(false);
+        if (!controller.signal.aborted) {
+          setIsSearching(false);
+        }
       }
     }, 350);
 
@@ -99,7 +106,12 @@ export function LocationInput({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [query, biasCenter]);
+  }, [query]);
+
+  const emitPoint = (point: LocationPoint | null) => {
+    lastEmittedValueRef.current = point;
+    onChange(point);
+  };
 
   const handleSelectSuggestion = (item: GeocodeResult) => {
     skipNextFetchRef.current = true;
@@ -108,7 +120,7 @@ export function LocationInput({
     setSuggestions([]);
     setIsOpen(false);
     setGeoError(null);
-    onChange({
+    emitPoint({
       lat: item.lat,
       lng: item.lng,
       label: displayLabel,
@@ -132,7 +144,7 @@ export function LocationInput({
         setSuggestions([]);
         setIsOpen(false);
         setIsLocating(false);
-        onChange({
+        emitPoint({
           lat: latitude,
           lng: longitude,
           label: gpsLabel,
@@ -162,9 +174,9 @@ export function LocationInput({
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setActiveIdx((prev) => (prev <= 0 ? suggestions.length - 1 : prev - 1));
-    } else if (e.key === 'Enter' && activeIdx >= 0) {
+    } else if (e.key === 'Enter') {
       e.preventDefault();
-      handleSelectSuggestion(suggestions[activeIdx]);
+      handleSelectSuggestion(suggestions[activeIdx >= 0 ? activeIdx : 0]);
     } else if (e.key === 'Escape') {
       setIsOpen(false);
     }
@@ -218,10 +230,12 @@ export function LocationInput({
           type="text"
           value={query}
           onChange={(e) => {
-            setQuery(e.target.value);
+            const nextQuery = e.target.value;
+            setQuery(nextQuery);
             setGeoError(null);
-            if (!e.target.value.trim()) {
-              onChange(null);
+            // Clear stale coordinates as soon as user edits text away from selected point
+            if (value !== null && nextQuery !== value.label) {
+              emitPoint(null);
             }
           }}
           onFocus={() => {
@@ -248,7 +262,7 @@ export function LocationInput({
                 setSuggestions([]);
                 setIsOpen(false);
                 setGeoError(null);
-                onChange(null);
+                emitPoint(null);
               }}
               aria-label={`Wyczyść pole ${label}`}
               className="rounded-full p-0.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"

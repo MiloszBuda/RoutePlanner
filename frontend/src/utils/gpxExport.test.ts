@@ -111,6 +111,28 @@ describe('gpxExport', () => {
     expect(xml).not.toContain('<ele>');
   });
 
+  it('filters out NaN and out-of-range coordinates from exported GPX', () => {
+    const dirtyRoute: RouteVariant = {
+      ...sampleRoute,
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [22.0047, 50.0375, 205.4],
+          [Number.NaN, 50.04, 210],
+          [22.1, 99.5, 215],
+          [185, 50.05, 220],
+          [22.2294, 50.0686, Number.NaN],
+        ],
+      },
+    };
+    const xml = buildGpxXml(dirtyRoute, { activity: 'ROAD' });
+    expect(xml).toContain('<trkpt lat="50.037500" lon="22.004700"><ele>205.4</ele></trkpt>');
+    expect(xml).toContain('<trkpt lat="50.068600" lon="22.229400" />');
+    expect(xml).not.toContain('NaN');
+    expect(xml).not.toContain('99.500000');
+    expect(xml).not.toContain('185.000000');
+  });
+
   it('builds readable Polish track names and ASCII-safe filenames', () => {
     const name = buildGpxTrackName(sampleRoute, {
       startLabel: 'Rzeszów',

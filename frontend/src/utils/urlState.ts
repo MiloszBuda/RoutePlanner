@@ -8,7 +8,11 @@ import type {
   SurfacePreferences,
   TolerancePct,
 } from '../types/api';
-import { getDefaultSurfacesForActivity } from '../constants/presets';
+import {
+  getDefaultSurfacesForActivity,
+  MAX_ROUTE_LENGTH_KM,
+  MIN_ROUTE_LENGTH_KM,
+} from '../constants/presets';
 
 export interface ShareableRouteState {
   mode: RouteMode;
@@ -93,7 +97,7 @@ export function serializeRouteParams(state: ShareableRouteState): string {
   params.set('busy', state.avoidBusyRoads ? '1' : '0');
   params.set('elev', state.elevationPreference);
 
-  if (typeof state.seed === 'number' && Number.isFinite(state.seed)) {
+  if (typeof state.seed === 'number' && Number.isSafeInteger(Math.trunc(state.seed))) {
     params.set('seed', String(Math.trunc(state.seed)));
   }
 
@@ -149,7 +153,7 @@ export function parseRouteParams(search: string): ParsedUrlState {
   }
 
   const len = parseFiniteNumber(params.get('len'));
-  if (len !== null && len >= 1 && len <= 500) {
+  if (len !== null && len >= MIN_ROUTE_LENGTH_KM && len <= MAX_ROUTE_LENGTH_KM) {
     state.lengthKm = len;
   }
 
@@ -183,7 +187,7 @@ export function parseRouteParams(search: string): ParsedUrlState {
   }
 
   const seed = parseFiniteNumber(params.get('seed'));
-  if (seed !== null) {
+  if (seed !== null && Number.isSafeInteger(Math.trunc(seed))) {
     state.seed = Math.trunc(seed);
   }
 

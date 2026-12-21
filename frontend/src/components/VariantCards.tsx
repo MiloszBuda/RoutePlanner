@@ -27,6 +27,7 @@ interface VariantCardsProps {
   selectedRouteId: string | null;
   onSelectRoute: (routeId: string) => void;
   surfaceMode: SurfaceMode;
+  isLoading?: boolean;
   onRetryWithPreferMode: () => void;
   onDownloadGpx: (route: RouteVariant) => void;
   onCopyShareLink: () => Promise<boolean>;
@@ -51,6 +52,7 @@ export function VariantCards({
   selectedRouteId,
   onSelectRoute,
   surfaceMode,
+  isLoading = false,
   onRetryWithPreferMode,
   onDownloadGpx,
   onCopyShareLink,
@@ -139,6 +141,7 @@ export function VariantCards({
               tabIndex={0}
               onClick={() => onSelectRoute(route.id)}
               onKeyDown={(e) => {
+                if (e.target !== e.currentTarget) return;
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
                   onSelectRoute(route.id);
@@ -243,11 +246,12 @@ export function VariantCards({
                   {showPreferRetry && (
                     <button
                       type="button"
+                      disabled={isLoading}
                       onClick={(e) => {
                         e.stopPropagation();
                         onRetryWithPreferMode();
                       }}
-                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-amber-600 px-3 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-amber-700"
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-amber-600 px-3 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
                       <span>Przelicz w trybie Preferuj</span>

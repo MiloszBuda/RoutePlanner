@@ -88,14 +88,21 @@ describe('urlState', () => {
     expect(parsed.state.target?.lat).toBeCloseTo(50.0686, 5);
   });
 
-  it('ignores invalid or partial query params safely', () => {
-    const parsed = parseRouteParams('?mode=INVALID&slat=abc&len=-5&tol=99&act=FLYING&surf=zzz');
+  it('ignores invalid, out-of-bounds length, and unsafe integer seeds like 1e30', () => {
+    const parsed = parseRouteParams(
+      '?mode=INVALID&slat=abc&len=450&tol=99&act=FLYING&surf=zzz&seed=1e30',
+    );
     expect(parsed.hasRouteParams).toBe(false);
     expect(parsed.state.mode).toBeUndefined();
     expect(parsed.state.start).toBeUndefined();
     expect(parsed.state.lengthKm).toBeUndefined();
     expect(parsed.state.tolerancePct).toBeUndefined();
     expect(parsed.state.activity).toBeUndefined();
+    expect(parsed.state.seed).toBeUndefined();
+
+    const maxValid = parseRouteParams('?len=400&seed=9007199254740991');
+    expect(maxValid.state.lengthKm).toBe(400);
+    expect(maxValid.state.seed).toBe(9007199254740991);
   });
 
   it('encodes and decodes 5-character surface codes reliably', () => {

@@ -67,7 +67,16 @@ export function buildGpxXml(route: RouteVariant, meta: GpxExportMeta): string {
     meta.mode === 'LOOP' ? ` | Powtórka: ${Math.round(route.overlapPct ?? 0)}%` : '';
   const desc = `Dystans: ${route.distanceKm.toFixed(2)} km | Przewyższenie: +${route.elevationGainM} m / -${route.elevationLossM} m | Czas szac.: ${route.estimatedTimeMin} min${overlapPart}`;
 
-  const trkpts = route.geometry.coordinates
+  const trkpts = (route.geometry.coordinates ?? [])
+    .filter(
+      ([lng, lat]) =>
+        typeof lng === 'number' &&
+        typeof lat === 'number' &&
+        Number.isFinite(lng) &&
+        Number.isFinite(lat) &&
+        Math.abs(lat) <= 90 &&
+        Math.abs(lng) <= 180,
+    )
     .map(([lng, lat, ele]) => {
       const latStr = lat.toFixed(6);
       const lonStr = lng.toFixed(6);

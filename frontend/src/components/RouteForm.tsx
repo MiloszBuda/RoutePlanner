@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowUpDown,
   Bike,
@@ -16,6 +16,8 @@ import {
 import {
   ACTIVITY_LIST,
   ELEVATION_OPTIONS,
+  MAX_ROUTE_LENGTH_KM,
+  MIN_ROUTE_LENGTH_KM,
   SURFACE_FILTER_ROWS,
 } from '../constants/presets';
 import type {
@@ -109,15 +111,35 @@ export function RouteForm({
   biasCenter,
 }: RouteFormProps) {
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [lengthDraft, setLengthDraft] = useState<string>(String(lengthKm));
+
+  useEffect(() => {
+    setLengthDraft(String(lengthKm));
+  }, [lengthKm]);
 
   const isLoop = mode === 'LOOP';
   const canSubmit = Boolean(start && (isLoop || target)) && !isLoading;
 
   const handleLengthInput = (raw: string) => {
-    const parsed = Number(raw.replace(',', '.'));
-    if (Number.isFinite(parsed)) {
-      onLengthKmChange(Math.max(1, Math.min(250, parsed)));
+    setLengthDraft(raw);
+    const trimmed = raw.trim();
+    if (trimmed === '') return;
+    const parsed = Number(trimmed.replace(',', '.'));
+    if (Number.isFinite(parsed) && parsed >= MIN_ROUTE_LENGTH_KM && parsed <= MAX_ROUTE_LENGTH_KM) {
+      onLengthKmChange(parsed);
     }
+  };
+
+  const handleLengthBlur = () => {
+    const trimmed = lengthDraft.trim();
+    const parsed = Number(trimmed.replace(',', '.'));
+    if (trimmed === '' || !Number.isFinite(parsed)) {
+      setLengthDraft(String(lengthKm));
+      return;
+    }
+    const clamped = Math.max(MIN_ROUTE_LENGTH_KM, Math.min(MAX_ROUTE_LENGTH_KM, parsed));
+    onLengthKmChange(clamped);
+    setLengthDraft(String(clamped));
   };
 
   return (
@@ -260,11 +282,12 @@ export function RouteForm({
               <input
                 id="route-length-input"
                 type="number"
-                min={2}
-                max={200}
-                step={0.5}
-                value={lengthKm}
+                min={MIN_ROUTE_LENGTH_KM}
+                max={MAX_ROUTE_LENGTH_KM}
+                step="any"
+                value={lengthDraft}
                 onChange={(e) => handleLengthInput(e.target.value)}
+                onBlur={handleLengthBlur}
                 className="w-20 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 pr-7 text-right text-sm font-bold text-slate-900 tabular-nums focus:border-emerald-500 focus:bg-white focus:outline-none"
               />
               <span className="pointer-events-none absolute right-2 text-xs font-medium text-slate-500">

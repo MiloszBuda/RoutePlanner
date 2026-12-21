@@ -49,6 +49,14 @@ import { parseRouteParams, serializeRouteParams } from './utils/urlState';
 
 type SidebarTab = 'planner' | 'history';
 
+interface ExecutedRouteMeta {
+  mode: RouteMode;
+  surfaceMode: SurfaceMode;
+  activity: ActivityType;
+  startLabel?: string;
+  targetLabel?: string | null;
+}
+
 function randomSeed(): number {
   return Math.floor(Math.random() * 900_000_000) + 100_000;
 }
@@ -93,6 +101,7 @@ export function App() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [response, setResponse] = useState<RouteResponse | null>(null);
+  const [executedMeta, setExecutedMeta] = useState<ExecutedRouteMeta | null>(null);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [hoverPoint, setHoverPoint] = useState<HoverRoutePoint | null>(null);
   const [historyEntries, setHistoryEntries] = useState<RouteHistoryEntry[]>(() => loadHistory());
@@ -228,7 +237,16 @@ export function App() {
 
       try {
         const res = await computeRoutes(payload, controller.signal);
+        if (controller.signal.aborted || abortRef.current !== controller) return;
+
         setResponse(res);
+        setExecutedMeta({
+          mode: res.mode,
+          surfaceMode: reqSMode,
+          activity: reqAct,
+          startLabel: reqStart.label,
+          targetLabel: reqTarget ? reqTarget.label : null,
+        });
         setSeed(res.seed);
         setSelectedRouteId(res.routes[0]?.id ?? null);
 
@@ -256,12 +274,16 @@ export function App() {
           setHistoryEntries(updated);
         }
       } catch (err) {
-        if ((err as Error).name === 'AbortError') return;
+        if (controller.signal.aborted || abortRef.current !== controller || (err as Error).name === 'AbortError') {
+          return;
+        }
         if (err instanceof ApiError) {
           setErrorMsg(err.message);
+        } else if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          setErrorMsg('Brak połączenia z internetem. Sprawdź sieć i spróbuj ponownie.');
         } else {
           setErrorMsg(
-            'Nie można połączyć z serwerem routingu. Sprawdź, czy backend działa pod adresem localhost:8080.',
+            'Nie można połączyć z serwerem routingu. Sprawdź połączenie i spróbuj ponownie za chwilę.',
           );
         }
       } finally {
@@ -301,12 +323,24 @@ export function App() {
 
   const handleModeChange = (nextMode: RouteMode) => {
     if (nextMode === mode) return;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setIsLoading(false);
     setMode(nextMode);
     setResponse(null);
+    setExecutedMeta(null);
     setSelectedRouteId(null);
     setHoverPoint(null);
     setErrorMsg(null);
     setActivePinMode(null);
+  };
+
+  const handleActivePinModeChange = (nextPinMode: ActivePinMode) => {
+    setActivePinMode(nextPinMode);
+    // Auto-collapse mobile bottom sheet so user can see and tap the map cleanly
+    if (nextPinMode !== null && typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setMobileSheetExpanded(false);
+    }
   };
 
   const handleActivityChange = (nextAct: ActivityType) => {
@@ -329,12 +363,19 @@ export function App() {
 
       if (activePinMode === 'start') {
         setStart(point);
-        setActivePinMode(mode === 'ONE_WAY' && !target ? 'target' : null);
+        const nextPin = mode === 'ONE_WAY' && !target ? 'target' : null;
+        setActivePinMode(nextPin);
+        if (nextPin === null && typeof window !== 'undefined' && window.innerWidth < 1024) {
+          setMobileSheetExpanded(true);
+        }
         return;
       }
       if (activePinMode === 'target') {
         setTarget(point);
         setActivePinMode(null);
+        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+          setMobileSheetExpanded(true);
+        }
         return;
       }
 
@@ -395,11 +436,11 @@ export function App() {
 
   const handleDownloadGpx = (route: RouteVariant) => {
     downloadRouteGpx(route, {
-      mode: response?.mode ?? mode,
+      mode: executedMeta?.mode ?? response?.mode ?? mode,
       effectiveLoopMode: response?.effectiveLoopMode ?? null,
-      startLabel: start?.label,
-      targetLabel: target?.label ?? null,
-      activity,
+      startLabel: executedMeta?.startLabel ?? start?.label,
+      targetLabel: executedMeta ? executedMeta.targetLabel : (target?.label ?? null),
+      activity: executedMeta?.activity ?? activity,
     });
   };
 
@@ -481,7 +522,7 @@ export function App() {
   );
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-slate-100">
+    <div className="relative h-dvh w-screen overflow-hidden bg-slate-100">
       {/* Full-screen MapLibre canvas */}
       <div className="absolute inset-0">
         <MapView
@@ -493,6 +534,7 @@ export function App() {
           selectedRouteId={selectedRoute?.id ?? null}
           hoverPoint={hoverPoint}
           activePinMode={activePinMode}
+          mobileSheetExpanded={mobileSheetExpanded}
           regionBbox={health?.bbox}
           onMapClick={handleMapClick}
           onStartDragEnd={handleStartDragEnd}
@@ -506,8 +548,8 @@ export function App() {
 
       {/* Desktop Left Sidebar / Mobile Bottom Sheet */}
       <aside
-        className={`fixed inset-x-0 bottom-0 z-20 flex flex-col rounded-t-2xl border-t border-slate-200/90 bg-slate-50/96 shadow-2xl backdrop-blur-md transition-[height] duration-300 lg:inset-y-3 lg:right-auto lg:left-3 lg:h-[calc(100vh-1.5rem)] lg:w-[420px] lg:rounded-2xl lg:border ${
-          mobileSheetExpanded ? 'h-[72vh]' : 'h-[68px]'
+        className={`fixed inset-x-0 bottom-0 z-20 flex flex-col rounded-t-2xl border-t border-slate-200/90 bg-slate-50/96 pb-[env(safe-area-inset-bottom)] shadow-2xl backdrop-blur-md transition-[height] duration-300 lg:inset-y-3 lg:right-auto lg:left-3 lg:h-[calc(100dvh-1.5rem)] lg:w-[420px] lg:rounded-2xl lg:border lg:pb-0 ${
+          mobileSheetExpanded ? 'h-[72dvh]' : 'h-[68px]'
         }`}
       >
         {/* Mobile grab handle + toggle */}
@@ -643,7 +685,7 @@ export function App() {
                 onTargetChange={setTarget}
                 onSwapLocations={handleSwapLocations}
                 activePinMode={activePinMode}
-                onActivePinModeChange={setActivePinMode}
+                onActivePinModeChange={handleActivePinModeChange}
                 lengthKm={lengthKm}
                 onLengthKmChange={setLengthKm}
                 tolerancePct={tolerancePct}
@@ -693,7 +735,8 @@ export function App() {
                     setSelectedRouteId(id);
                     setHoverPoint(null);
                   }}
-                  surfaceMode={surfaceMode}
+                  surfaceMode={executedMeta?.surfaceMode ?? surfaceMode}
+                  isLoading={isLoading}
                   onRetryWithPreferMode={handleRetryWithPreferMode}
                   onDownloadGpx={handleDownloadGpx}
                   onCopyShareLink={handleCopyShareLink}

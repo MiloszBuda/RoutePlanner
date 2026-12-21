@@ -177,8 +177,64 @@ describe('localHistory', () => {
     expect(loadHistory()).toEqual([]);
   });
 
-  it('recovers cleanly from corrupted localStorage JSON', () => {
+  it('recovers cleanly from corrupted localStorage JSON and drops partial/malformed entries', () => {
     window.localStorage.setItem(HISTORY_STORAGE_KEY, '{invalid-json');
     expect(loadHistory()).toEqual([]);
+
+    const mixedEntries = [
+      // Missing numeric lat/lng -> must be rejected
+      {
+        id: 'bad-coords',
+        createdAt: '2026-05-01T10:00:00.000Z',
+        startLabel: 'Bad',
+        targetLabel: 'Bad2',
+        request: {
+          start: { lat: 'not-a-number', lng: 22.0 },
+          target: { lat: 50.1, lng: 22.1 },
+          mode: 'ONE_WAY',
+          lengthKm: 20,
+          activity: 'ROAD',
+        },
+        summary: { distanceKm: 20, estimatedTimeMin: 60, elevationGainM: 100, routeCount: 1 },
+      },
+      // Missing summary.distanceKm -> must be rejected
+      {
+        id: 'bad-summary',
+        createdAt: '2026-05-01T10:00:00.000Z',
+        startLabel: 'BadSum',
+        targetLabel: null,
+        request: {
+          start: { lat: 50.0, lng: 22.0 },
+          target: null,
+          mode: 'LOOP',
+          lengthKm: 15,
+          activity: 'RUN',
+        },
+        summary: { estimatedTimeMin: 60 },
+      },
+      // Valid entry missing surfaces -> must be sanitized with activity defaults
+      {
+        id: 'valid-sanitized',
+        createdAt: '2026-05-01T10:00:00.000Z',
+        startLabel: 'Rzeszów',
+        targetLabel: null,
+        request: {
+          start: { lat: 50.0375, lng: 22.0047 },
+          target: null,
+          mode: 'LOOP',
+          lengthKm: 12,
+          activity: 'ROAD',
+        },
+        summary: { distanceKm: 12.1, estimatedTimeMin: 35, elevationGainM: 90, routeCount: 3 },
+      },
+    ];
+    window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(mixedEntries));
+
+    const loaded = loadHistory();
+    expect(loaded).toHaveLength(1);
+    expect(loaded[0].id).toBe('valid-sanitized');
+    expect(loaded[0].request.surfaces).toEqual(getDefaultSurfacesForActivity('ROAD'));
+    expect(loaded[0].request.tolerancePct).toBe(10);
+    expect(loaded[0].request.surfaceMode).toBe('PREFER');
   });
 });

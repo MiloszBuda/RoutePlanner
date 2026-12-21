@@ -23,16 +23,33 @@ async function parseError(res: Response): Promise<ApiError> {
   try {
     body = (await res.json()) as ApiErrorBody;
   } catch {
-    // non-JSON response
+    // non-JSON response (e.g. reverse proxy HTML error page)
   }
   const code = body.error ?? `HTTP_${res.status}`;
-  const defaultMsg =
-    res.status >= 500
-      ? 'Błąd serwera routingu. Spróbuj ponownie za chwilę.'
-      : res.status === 404
-        ? 'Nie znaleziono punktu lub trasy w obsługiwanym regionie.'
-        : 'Nie udało się wyznaczyć trasy dla podanych parametrów.';
+  let defaultMsg: string;
+  if (res.status === 502 || res.status === 503 || res.status === 504) {
+    defaultMsg =
+      'Serwer routingu uruchamia się lub jest chwilowo przeciążony. Spróbuj ponownie za chwilę.';
+  } else if (res.status >= 500) {
+    defaultMsg = 'Błąd serwera routingu. Spróbuj ponownie za chwilę.';
+  } else if (res.status === 404) {
+    defaultMsg = 'Nie znaleziono punktu lub trasy w obsługiwanym regionie.';
+  } else {
+    defaultMsg = 'Nie udało się wyznaczyć trasy dla podanych parametrów.';
+  }
   return new ApiError(res.status, code, body.message || defaultMsg);
+}
+
+async function parseJsonSafe<T>(res: Response): Promise<T> {
+  try {
+    return (await res.json()) as T;
+  } catch {
+    throw new ApiError(
+      res.status,
+      'INVALID_JSON',
+      'Serwer zwrócił nieprawidłową odpowiedź. Spróbuj ponownie za chwilę.',
+    );
+  }
 }
 
 export async function fetchHealth(signal?: AbortSignal): Promise<HealthResponse> {
@@ -40,7 +57,7 @@ export async function fetchHealth(signal?: AbortSignal): Promise<HealthResponse>
   if (!res.ok) {
     throw await parseError(res);
   }
-  return (await res.json()) as HealthResponse;
+  return parseJsonSafe<HealthResponse>(res);
 }
 
 export async function geocodeSearch(
@@ -57,7 +74,7 @@ export async function geocodeSearch(
   if (!res.ok) {
     throw await parseError(res);
   }
-  return (await res.json()) as GeocodeResponse;
+  return parseJsonSafe<GeocodeResponse>(res);
 }
 
 export async function computeRoutes(
@@ -73,5 +90,5 @@ export async function computeRoutes(
   if (!res.ok) {
     throw await parseError(res);
   }
-  return (await res.json()) as RouteResponse;
+  return parseJsonSafe<RouteResponse>(res);
 }
