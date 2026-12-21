@@ -63,8 +63,8 @@ class OneWayGenerator(
         val dMinM = directCandidate.extracted.totalDistanceM
         val dMinKm = round2(dMinM / 1000.0)
 
-        // Short-circuit if requested distance is shorter than the shortest possible valid route
-        if (targetM < dMinM * (1.0 - tolFrac)) {
+        // Short-circuit if shortest possible valid route already exceeds the upper tolerance bound
+        if (dMinM > maxAcceptableM) {
             val warning = RouteWarning(
                 code = WarningCodes.SHORTEST_ROUTE_LONGER_THAN_REQUESTED,
                 message = String.format(
@@ -230,9 +230,10 @@ class OneWayGenerator(
             twoViaPoints = twoVia
         ) * template.hScale
 
-        // Keep h bounded reasonably (up to 0.9 * targetM)
+        // Keep h bounded reasonably (up to 0.85 * targetM) and scale step thresholds to targetM
         val maxH = (targetM * 0.85).coerceAtLeast(1500.0)
-        val minH = 50.0
+        val minH = (targetM * 0.015).coerceIn(15.0, 50.0)
+        val minStepH = (targetM * 0.005).coerceIn(5.0, 25.0)
         h = h.coerceIn(minH, maxH)
 
         var lowH = 0.0
@@ -284,13 +285,14 @@ class OneWayGenerator(
             // Compute next h via safeguarded secant or bisection
             val nextH = when {
                 !highH.isNaN() && lowH > 0.0 -> {
+                    val secantMargin = ((highH - lowH) * 0.05).coerceAtLeast(2.0)
                     // Try secant if slope is positive and falls inside bracket, else midpoint bisection
                     val secant = if (!prevH.isNaN() && abs(distM - prevDist) > 10.0) {
                         h + (targetM - distM) * (h - prevH) / (distM - prevDist)
                     } else {
                         Double.NaN
                     }
-                    if (!secant.isNaN() && secant > lowH + 20.0 && secant < highH - 20.0) {
+                    if (!secant.isNaN() && secant > lowH + secantMargin && secant < highH - secantMargin) {
                         secant
                     } else {
                         0.5 * (lowH + highH)
@@ -309,7 +311,7 @@ class OneWayGenerator(
 
             prevH = h
             prevDist = distM
-            if (abs(nextH - h) < 25.0) break
+            if (abs(nextH - h) < minStepH) break
             h = nextH.coerceIn(minH, maxH)
         }
 

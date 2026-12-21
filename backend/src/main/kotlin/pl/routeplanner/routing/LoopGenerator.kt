@@ -74,7 +74,7 @@ class LoopGenerator(
         val specs: List<LoopCandidateSpec>
 
         val target = request.target
-        if (target == null) {
+        if (target == null || GeoMath.haversineMeters(request.start, target) < 80.0) {
             effectiveLoopMode = EffectiveLoopMode.FREE_LOOP
             shortestDirectKm = null
             specs = buildFreeLoopSpecs(rng, request.lengthKm, targetM)
@@ -90,15 +90,20 @@ class LoopGenerator(
                 throw IllegalStateException("Nie udało się wyznaczyć trasy w kierunku wybranego celu: $errMsg")
             }
             val dMinM = directResp.best.distance
-            shortestDirectKm = round2(dMinM / 1000.0)
-
-            if (2.0 * dMinM <= targetM * (1.0 + tolFrac)) {
-                effectiveLoopMode = EffectiveLoopMode.VIA_TARGET
-                specs = buildViaTargetSpecs(rng, target)
+            if (dMinM < 80.0) {
+                effectiveLoopMode = EffectiveLoopMode.FREE_LOOP
+                shortestDirectKm = null
+                specs = buildFreeLoopSpecs(rng, request.lengthKm, targetM)
             } else {
-                effectiveLoopMode = EffectiveLoopMode.DIRECTION_ONLY
-                val bearing = GeoMath.bearingRad(request.start, target)
-                specs = buildDirectionOnlySpecs(rng, bearing, request.lengthKm, targetM)
+                shortestDirectKm = round2(dMinM / 1000.0)
+                if (2.0 * dMinM <= targetM * (1.0 + tolFrac)) {
+                    effectiveLoopMode = EffectiveLoopMode.VIA_TARGET
+                    specs = buildViaTargetSpecs(rng, target)
+                } else {
+                    effectiveLoopMode = EffectiveLoopMode.DIRECTION_ONLY
+                    val bearing = GeoMath.bearingRad(request.start, target)
+                    specs = buildDirectionOnlySpecs(rng, bearing, request.lengthKm, targetM)
+                }
             }
         }
 
@@ -437,6 +442,7 @@ class LoopGenerator(
         // Never snip explicit user VIA_TARGET destinations!
         var finalOutExtracted = outExtracted
         var finalRetExtracted = retExtracted
+        var finalRetPath = retPath
         var finalTurnaround = snappedTurnaround
 
         if (trimSyntheticTurnaroundTail) {
@@ -455,7 +461,7 @@ class LoopGenerator(
             // recover distance without re-entering the dead-end tail!
             val trimmedTotalM = finalOutExtracted.totalDistanceM + finalRetExtracted.totalDistanceM
             if (seamTrimmed.trimmedDistanceM > 250.0 && trimmedTotalM < minAcceptableM) {
-                val reTunedRet = tryRecoverReturnAfterTailTrim(
+                val recovered = tryRecoverReturnAfterTailTrim(
                     request = request,
                     start = start,
                     cleanTurnaround = finalTurnaround,
@@ -468,11 +474,12 @@ class LoopGenerator(
                     profile = profile,
                     customModel = customModel
                 )
-                if (reTunedRet != null) {
+                if (recovered != null) {
+                    val (recoveredPath, recoveredExtracted) = recovered
                     // Re-run seam peel on the recovered return just in case it created a tiny new tail
                     val rePeel = SpurTrimmer.trimLoopSeam(
                         outbound = finalOutExtracted,
-                        returnLeg = reTunedRet,
+                        returnLeg = recoveredExtracted,
                         turnaround = finalTurnaround,
                         elevationEnabled = engine.elevationEnabled
                     )
@@ -480,6 +487,7 @@ class LoopGenerator(
                     if (abs(recoveredTotalM - targetM) < abs(trimmedTotalM - targetM)) {
                         finalOutExtracted = rePeel.outbound
                         finalRetExtracted = rePeel.returnLeg
+                        finalRetPath = recoveredPath
                         finalTurnaround = rePeel.turnaround
                     }
                 }
@@ -543,8 +551,8 @@ class LoopGenerator(
         return EvaluatedLoop(
             turnaround = finalTurnaround,
             merged = merged,
-            totalGhTimeMs = outPath.time + retPath.time,
-            rawTotalDistM = (outPath.distance + retPath.distance).coerceAtLeast(1.0),
+            totalGhTimeMs = outPath.time + finalRetPath.time,
+            rawTotalDistM = (outPath.distance + finalRetPath.distance).coerceAtLeast(1.0),
             backtrackPct = weightedBacktrackPct,
             sharpTurnCount = totalSharpTurns,
             overlapPct = overlapPct,
@@ -566,7 +574,7 @@ class LoopGenerator(
         exemptRadiusM: Double,
         profile: String,
         customModel: CustomModel
-    ): ExtractedRouteData? {
+    ): Pair<ResponsePath, ExtractedRouteData>? {
         val straightDistM = GeoMath.haversineMeters(start, cleanTurnaround)
         if (straightDistM < 80.0) return null
 
@@ -613,8 +621,9 @@ class LoopGenerator(
                 corridorPenaltyId = penaltyId
             )
             if (resp.hasErrors()) return null
-            val extracted = SegmentExtractor.extractAndTrim(resp.best, request.activity, engine.elevationEnabled)
-            if (extracted.points.size < 2 || extracted.edges.isEmpty()) null else extracted
+            val path = resp.best
+            val extracted = SegmentExtractor.extractAndTrim(path, request.activity, engine.elevationEnabled)
+            if (extracted.points.size < 2 || extracted.edges.isEmpty()) null else (path to extracted)
         } finally {
             engine.unregisterCorridorPenalty(penaltyId)
         }
@@ -696,7 +705,8 @@ class LoopGenerator(
         preferMinimalLateral: Boolean
     ): List<LatLng>? {
         val maxH = (legTargetM * 0.75).coerceAtLeast(800.0)
-        val minH = (straightDistM * 0.08).coerceIn(60.0, 350.0)
+        val minH = (straightDistM * 0.08).coerceIn(25.0, 350.0)
+        val minStepH = (legTargetM * 0.005).coerceIn(5.0, 25.0)
 
         var h = GeoMath.initialLateralOffsetM(
             straightDistM = straightDistM,
@@ -751,12 +761,13 @@ class LoopGenerator(
 
             val nextH = when {
                 !highH.isNaN() && lowH > 0.0 -> {
+                    val secantMargin = ((highH - lowH) * 0.05).coerceAtLeast(2.0)
                     val secant = if (!prevH.isNaN() && abs(distM - prevDist) > 10.0) {
                         h + (legTargetM - distM) * (h - prevH) / (distM - prevDist)
                     } else {
                         Double.NaN
                     }
-                    if (!secant.isNaN() && secant > lowH + 20.0 && secant < highH - 20.0) {
+                    if (!secant.isNaN() && secant > lowH + secantMargin && secant < highH - secantMargin) {
                         secant
                     } else {
                         0.5 * (lowH + highH)
@@ -773,7 +784,7 @@ class LoopGenerator(
 
             prevH = h
             prevDist = distM
-            if (abs(nextH - h) < 25.0) break
+            if (abs(nextH - h) < minStepH) break
             h = nextH.coerceIn(minH, maxH)
         }
 

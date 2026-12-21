@@ -154,25 +154,27 @@ class PodkarpackieIntegrationTest {
     }
 
     @Test
-    fun `Rzeszow to Lancut 10km triggers SHORTEST_ROUTE_LONGER_THAN_REQUESTED warning`() {
+    fun `Rzeszow to Lancut 10km and boundary 20_2km trigger SHORTEST_ROUTE_LONGER_THAN_REQUESTED warning`() {
         val gen = requireNotNull(generator)
-        val req = RouteRequest(
-            start = rzeszowRynek,
-            target = lancut,
-            mode = RouteMode.ONE_WAY,
-            lengthKm = 10.0,
-            tolerancePct = 10,
-            activity = ActivityType.ROAD,
-            seed = 7L
-        )
+        for (lenKm in listOf(10.0, 20.2)) {
+            val req = RouteRequest(
+                start = rzeszowRynek,
+                target = lancut,
+                mode = RouteMode.ONE_WAY,
+                lengthKm = lenKm,
+                tolerancePct = 10,
+                activity = ActivityType.ROAD,
+                seed = 7L
+            )
 
-        val resp = gen.generate(req)
-        assertEquals(1, resp.routes.size)
-        val route = resp.routes.first()
-        assertTrue(
-            route.warnings.any { it.code == WarningCodes.SHORTEST_ROUTE_LONGER_THAN_REQUESTED },
-            "Expected SHORTEST_ROUTE_LONGER_THAN_REQUESTED warning, got ${route.warnings}"
-        )
+            val resp = gen.generate(req)
+            assertEquals(1, resp.routes.size, "Expected short-circuit single route for lengthKm=$lenKm")
+            val route = resp.routes.first()
+            assertTrue(
+                route.warnings.any { it.code == WarningCodes.SHORTEST_ROUTE_LONGER_THAN_REQUESTED },
+                "Expected SHORTEST_ROUTE_LONGER_THAN_REQUESTED for lengthKm=$lenKm (direct=${resp.shortestDirectKm}), got ${route.warnings}"
+            )
+        }
     }
 
     @Test
@@ -404,6 +406,83 @@ class PodkarpackieIntegrationTest {
             assertEquals(400, missingTargetResp.statusCode())
             val missingErr = mapper.readValue(missingTargetResp.body(), ErrorResponse::class.java)
             assertEquals("MISSING_TARGET", missingErr.error)
+
+            // 2b. POST /api/routes with ONE_WAY start == target -> 400 START_EQUALS_TARGET
+            val samePointBody = """
+                {
+                  "start": {"lat": 50.0375, "lng": 22.0047},
+                  "target": {"lat": 50.0375, "lng": 22.0047},
+                  "mode": "ONE_WAY",
+                  "lengthKm": 10.0,
+                  "tolerancePct": 10,
+                  "activity": "ROAD"
+                }
+            """.trimIndent()
+            val samePointResp = client.send(
+                HttpRequest.newBuilder()
+                    .uri(URI.create("http://localhost:$port/api/routes"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(samePointBody))
+                    .build(),
+                HttpResponse.BodyHandlers.ofString()
+            )
+            assertEquals(400, samePointResp.statusCode())
+            assertEquals("START_EQUALS_TARGET", mapper.readValue(samePointResp.body(), ErrorResponse::class.java).error)
+
+            // 2c. POST /api/routes with all 5 surfaces AVOID -> 400 ALL_SURFACES_AVOIDED
+            val allAvoidBody = """
+                {
+                  "start": {"lat": 50.0375, "lng": 22.0047},
+                  "target": {"lat": 50.0686, "lng": 22.2294},
+                  "mode": "ONE_WAY",
+                  "lengthKm": 25.0,
+                  "tolerancePct": 10,
+                  "activity": "ROAD",
+                  "surfaces": {
+                    "asphalt": "AVOID",
+                    "paving": "AVOID",
+                    "compactedGravel": "AVOID",
+                    "looseGravel": "AVOID",
+                    "dirtForest": "AVOID"
+                  }
+                }
+            """.trimIndent()
+            val allAvoidResp = client.send(
+                HttpRequest.newBuilder()
+                    .uri(URI.create("http://localhost:$port/api/routes"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(allAvoidBody))
+                    .build(),
+                HttpResponse.BodyHandlers.ofString()
+            )
+            assertEquals(400, allAvoidResp.statusCode())
+            assertEquals("ALL_SURFACES_AVOIDED", mapper.readValue(allAvoidResp.body(), ErrorResponse::class.java).error)
+
+            // 2d. Malformed JSON -> 400 INVALID_REQUEST without leaking internal Jackson class names
+            val badJsonResp = client.send(
+                HttpRequest.newBuilder()
+                    .uri(URI.create("http://localhost:$port/api/routes"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString("{bad json"))
+                    .build(),
+                HttpResponse.BodyHandlers.ofString()
+            )
+            assertEquals(400, badJsonResp.statusCode())
+            val badJsonErr = mapper.readValue(badJsonResp.body(), ErrorResponse::class.java)
+            assertEquals("INVALID_REQUEST", badJsonErr.error)
+            assertFalse(badJsonErr.message.contains("jackson", ignoreCase = true))
+            assertFalse(badJsonErr.message.contains("JsonParseException"))
+
+            // 2e. Overlong geocode query (>200 chars) -> 400 QUERY_TOO_LONG
+            val longQueryResp = client.send(
+                HttpRequest.newBuilder()
+                    .uri(URI.create("http://localhost:$port/api/geocode?q=${"a".repeat(205)}"))
+                    .GET()
+                    .build(),
+                HttpResponse.BodyHandlers.ofString()
+            )
+            assertEquals(400, longQueryResp.statusCode())
+            assertEquals("QUERY_TOO_LONG", mapper.readValue(longQueryResp.body(), ErrorResponse::class.java).error)
 
             // 3. POST /api/routes with mode=LOOP and target=null -> 200 OK FREE_LOOP
             val loopBody = """

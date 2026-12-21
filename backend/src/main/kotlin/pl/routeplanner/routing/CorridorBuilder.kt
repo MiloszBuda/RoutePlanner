@@ -6,6 +6,7 @@ import com.graphhopper.util.FetchMode
 import com.graphhopper.util.shapes.BBox as GhBBox
 import pl.routeplanner.api.LatLng
 import java.util.BitSet
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -192,7 +193,7 @@ object CorridorBuilder {
         val outGrid = buildSpatialGrid(outboundPoints, start, turnaround, junctionExemptM, cellSizeM = corridorRadiusM)
         val retGrid = buildSpatialGrid(returnPoints, start, turnaround, junctionExemptM, cellSizeM = corridorRadiusM)
 
-        val outRepeatedM = measureLegOverlapM(
+        val (outRepeatedM, outEligibleM) = measureLegOverlapAndEligibleM(
             legPoints = outboundPoints,
             legEdges = outboundEdges,
             otherEdgeIds = retEdgeIds,
@@ -202,7 +203,7 @@ object CorridorBuilder {
             corridorRadiusM = corridorRadiusM,
             junctionExemptM = junctionExemptM
         )
-        val retRepeatedM = measureLegOverlapM(
+        val (retRepeatedM, retEligibleM) = measureLegOverlapAndEligibleM(
             legPoints = returnPoints,
             legEdges = returnEdges,
             otherEdgeIds = outEdgeIds,
@@ -215,33 +216,16 @@ object CorridorBuilder {
 
         // Exclude the tiny <=40m start/turnaround junction length from denominator so a pure
         // out-and-back reports ~100% rather than artificially lower on short runs.
-        val eligibleDist = (
-            eligibleLegDistanceM(outboundPoints, outboundEdges, start, turnaround, junctionExemptM) +
-                eligibleLegDistanceM(returnPoints, returnEdges, start, turnaround, junctionExemptM)
-            ).coerceAtLeast(1.0)
-
+        val eligibleDist = (outEligibleM + retEligibleM).coerceAtLeast(1.0)
         return (((outRepeatedM + retRepeatedM) / eligibleDist) * 100.0).coerceIn(0.0, 100.0)
     }
 
-    private fun eligibleLegDistanceM(
-        points: List<RoutePoint>,
-        edges: List<EdgeMetadata>,
-        start: LatLng,
-        turnaround: LatLng,
-        junctionExemptM: Double
-    ): Double {
-        var sum = 0.0
-        for (e in edges) {
-            val midIdx = ((e.fromPointIdx + e.toPointIdx) / 2).coerceIn(0, points.lastIndex)
-            val mid = points[midIdx]
-            if (!isInsideExemptZone(mid.lat, mid.lng, start, turnaround, junctionExemptM)) {
-                sum += e.distanceM
-            }
-        }
-        return sum
-    }
-
-    private fun measureLegOverlapM(
+    /**
+     * Evaluates overlap and non-exempt eligible length at ~25 m sub-segment resolution along
+     * every edge so 2-vertex / long straight rural edges are measured proportionally instead of
+     * being all-or-nothing at a single vertex index.
+     */
+    private fun measureLegOverlapAndEligibleM(
         legPoints: List<RoutePoint>,
         legEdges: List<EdgeMetadata>,
         otherEdgeIds: Set<Int>,
@@ -250,30 +234,55 @@ object CorridorBuilder {
         turnaround: LatLng,
         corridorRadiusM: Double,
         junctionExemptM: Double
-    ): Double {
+    ): Pair<Double, Double> {
         val radiusSq = corridorRadiusM * corridorRadiusM
+        val sampleStepM = DEFAULT_SAMPLE_STEP_M
         var repeatedM = 0.0
+        var eligibleM = 0.0
 
         for (edge in legEdges) {
             val fromIdx = edge.fromPointIdx.coerceIn(0, legPoints.lastIndex)
             val toIdx = edge.toPointIdx.coerceIn(fromIdx, legPoints.lastIndex)
-            val midIdx = (fromIdx + toIdx) / 2
-            val midPt = legPoints[midIdx]
-            if (isInsideExemptZone(midPt.lat, midPt.lng, start, turnaround, junctionExemptM)) continue
+            if (toIdx <= fromIdx) continue
 
-            // Fast check: exact shared GraphHopper edge ID
-            if (edge.edgeId >= 0 && edge.edgeId in otherEdgeIds) {
-                repeatedM += edge.distanceM
-                continue
+            val sharedEdgeId = edge.edgeId >= 0 && edge.edgeId in otherEdgeIds
+            var geomLen = 0.0
+            for (i in fromIdx until toIdx) {
+                val p0 = legPoints[i]
+                val p1 = legPoints[i + 1]
+                geomLen += GeoMath.haversineMeters(p0.lat, p0.lng, p1.lat, p1.lng)
             }
+            // Scale micro-segment lengths to match edge.distanceM precisely
+            val scale = if (geomLen > 1e-3) edge.distanceM / geomLen else 0.0
 
-            // Geometric 40 m corridor check (catches parallel sidewalks / opposite carriageways!)
-            val midXY = GeoMath.toLocalXY(start, LatLng(midPt.lat, midPt.lng))
-            if (otherGrid.hasPointWithinSq(midXY.x, midXY.y, radiusSq)) {
-                repeatedM += edge.distanceM
+            for (i in fromIdx until toIdx) {
+                val p0 = legPoints[i]
+                val p1 = legPoints[i + 1]
+                val segLen = GeoMath.haversineMeters(p0.lat, p0.lng, p1.lat, p1.lng)
+                if (segLen < 1e-3) continue
+
+                val chunks = ceil(segLen / sampleStepM).toInt().coerceAtLeast(1)
+                val chunkWeightM = (segLen / chunks) * scale
+                for (c in 0 until chunks) {
+                    val midFrac = (c + 0.5) / chunks
+                    val mLat = p0.lat + (p1.lat - p0.lat) * midFrac
+                    val mLng = p0.lng + (p1.lng - p0.lng) * midFrac
+
+                    if (isInsideExemptZone(mLat, mLng, start, turnaround, junctionExemptM)) continue
+                    eligibleM += chunkWeightM
+
+                    if (sharedEdgeId) {
+                        repeatedM += chunkWeightM
+                    } else {
+                        val mXY = GeoMath.toLocalXY(start, LatLng(mLat, mLng))
+                        if (otherGrid.hasPointWithinSq(mXY.x, mXY.y, radiusSq)) {
+                            repeatedM += chunkWeightM
+                        }
+                    }
+                }
             }
         }
-        return repeatedM
+        return repeatedM to eligibleM
     }
 
     private fun isInsideExemptZone(

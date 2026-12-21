@@ -15,7 +15,7 @@ import java.time.Duration
 import java.util.Collections
 import java.util.Locale
 
-class PhotonGeocodingProvider(
+open class PhotonGeocodingProvider(
     private val baseUrl: String = "https://photon.komoot.io/api",
     private val objectMapper: ObjectMapper,
     private val maxCacheEntries: Int = 256,
@@ -29,6 +29,15 @@ class PhotonGeocodingProvider(
         .build()
 
     private data class CacheEntry(val results: List<GeocodeResult>, val expiresAt: Long)
+
+    internal sealed class FetchOutcome {
+        data class Success(val results: List<GeocodeResult>) : FetchOutcome()
+        data object BadRequest : FetchOutcome()
+        data object TransientFailure : FetchOutcome()
+    }
+
+    @Volatile
+    private var langPlUnsupported: Boolean = false
 
     private val cache: MutableMap<String, CacheEntry> = Collections.synchronizedMap(
         object : LinkedHashMap<String, CacheEntry>(maxCacheEntries + 1, 0.75f, true) {
@@ -46,9 +55,15 @@ class PhotonGeocodingProvider(
         limit: Int
     ): List<GeocodeResult> {
         val cleaned = query.trim()
-        if (cleaned.length < 2) return emptyList()
+        if (cleaned.length < 2 || cleaned.length > 200) return emptyList()
 
-        val key = buildCacheKey(cleaned, biasLat, biasLng, bbox, limit)
+        val validBias = biasLat != null && biasLng != null &&
+            biasLat.isFinite() && biasLng.isFinite() &&
+            biasLat in -90.0..90.0 && biasLng in -180.0..180.0
+        val safeLat = if (validBias) biasLat else null
+        val safeLng = if (validBias) biasLng else null
+
+        val key = buildCacheKey(cleaned, safeLat, safeLng, bbox, limit)
         val now = System.currentTimeMillis()
         synchronized(cache) {
             val cached = cache[key]
@@ -57,26 +72,44 @@ class PhotonGeocodingProvider(
             }
         }
 
-        // Photon supports lang=default, en, de, fr; lang=pl may return 400 on some Photon instances.
-        // Try lang=pl first as specified, and gracefully fall back to lang=default if Photon rejects it.
-        val results = fetchFromPhoton(cleaned, biasLat, biasLng, bbox, limit, lang = "pl")
-            ?: fetchFromPhoton(cleaned, biasLat, biasLng, bbox, limit, lang = "default")
-            ?: emptyList()
-
-        synchronized(cache) {
-            cache[key] = CacheEntry(results, now + cacheTtlMs)
+        // Try lang=pl once; if the Photon instance rejects lang=pl with HTTP 400 (e.g. public photon.komoot.io),
+        // remember that flag to avoid redundant 400 round-trips on subsequent queries.
+        var outcome: FetchOutcome = if (!langPlUnsupported) {
+            val plAttempt = fetchFromPhoton(cleaned, safeLat, safeLng, bbox, limit, lang = "pl")
+            if (plAttempt is FetchOutcome.BadRequest) {
+                langPlUnsupported = true
+                fetchFromPhoton(cleaned, safeLat, safeLng, bbox, limit, lang = "default")
+            } else {
+                plAttempt
+            }
+        } else {
+            fetchFromPhoton(cleaned, safeLat, safeLng, bbox, limit, lang = "default")
         }
-        return results
+
+        if (outcome is FetchOutcome.TransientFailure && !langPlUnsupported) {
+            outcome = fetchFromPhoton(cleaned, safeLat, safeLng, bbox, limit, lang = "default")
+        }
+
+        // Only cache verified 2xx responses; never negative-cache transient failures or errors!
+        return when (outcome) {
+            is FetchOutcome.Success -> {
+                synchronized(cache) {
+                    cache[key] = CacheEntry(outcome.results, now + cacheTtlMs)
+                }
+                outcome.results
+            }
+            else -> emptyList()
+        }
     }
 
-    private fun fetchFromPhoton(
+    internal open fun fetchFromPhoton(
         query: String,
         biasLat: Double?,
         biasLng: Double?,
         bbox: BBox?,
         limit: Int,
         lang: String
-    ): List<GeocodeResult>? {
+    ): FetchOutcome {
         return try {
             val params = mutableListOf(
                 "q=${URLEncoder.encode(query, StandardCharsets.UTF_8)}",
@@ -116,14 +149,20 @@ class PhotonGeocodingProvider(
                 .build()
 
             val resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString())
-            if (resp.statusCode() !in 200..299) {
-                logger.debug("Photon request (lang={}) returned status {}", lang, resp.statusCode())
-                return null
+            when (resp.statusCode()) {
+                in 200..299 -> FetchOutcome.Success(parseFeatures(resp.body()))
+                400 -> {
+                    logger.debug("Photon request (lang={}) returned HTTP 400", lang)
+                    FetchOutcome.BadRequest
+                }
+                else -> {
+                    logger.debug("Photon request (lang={}) returned status {}", lang, resp.statusCode())
+                    FetchOutcome.TransientFailure
+                }
             }
-            parseFeatures(resp.body())
         } catch (ex: Exception) {
             logger.warn("Photon geocoding error (lang={}): {}", lang, ex.message)
-            null
+            FetchOutcome.TransientFailure
         }
     }
 

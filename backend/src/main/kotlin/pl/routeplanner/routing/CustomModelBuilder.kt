@@ -163,11 +163,12 @@ object CustomModelBuilder {
             dirtMult
         )
 
-        // Smart inference when surface == MISSING or OTHER (keeps parity with SurfaceClassifier!)
+        // Smart inference when surface == MISSING or OTHER (keeps exact precedence parity with SurfaceClassifier:
+        // track_type takes priority over road_class so edges are never double-penalized!)
         val missingSurface = "(surface == MISSING || surface == OTHER)"
         addIfBelowOne(
             model,
-            "$missingSurface && (track_type == GRADE1 || road_class == PRIMARY || road_class == SECONDARY || road_class == TERTIARY || road_class == RESIDENTIAL || road_class == UNCLASSIFIED || road_class == LIVING_STREET || road_class == CYCLEWAY || road_class == SERVICE)",
+            "$missingSurface && (track_type == GRADE1 || (track_type == MISSING && (road_class == PRIMARY || road_class == SECONDARY || road_class == TERTIARY || road_class == RESIDENTIAL || road_class == UNCLASSIFIED || road_class == LIVING_STREET || road_class == CYCLEWAY || road_class == SERVICE)))",
             asphaltMult
         )
         addIfBelowOne(
@@ -182,7 +183,7 @@ object CustomModelBuilder {
         )
         addIfBelowOne(
             model,
-            "$missingSurface && (road_class == PEDESTRIAN || road_class == FOOTWAY || road_class == STEPS)",
+            "$missingSurface && track_type == MISSING && (road_class == PEDESTRIAN || road_class == FOOTWAY || road_class == STEPS)",
             pavingMult
         )
 

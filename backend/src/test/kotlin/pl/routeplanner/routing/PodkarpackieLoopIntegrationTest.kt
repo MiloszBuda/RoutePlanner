@@ -217,6 +217,31 @@ class PodkarpackieLoopIntegrationTest {
     }
 
     @Test
+    fun `LOOP with start equal to target or under 80m falls back cleanly to FREE_LOOP`() {
+        val gen = requireNotNull(loopGenerator)
+        val nearby = LatLng(rzeszowRynek.lat + 0.0002, rzeszowRynek.lng) // ~22m away
+        for (targetPt in listOf(rzeszowRynek, nearby)) {
+            val resp = gen.generate(
+                RouteRequest(
+                    start = rzeszowRynek,
+                    target = targetPt,
+                    mode = RouteMode.LOOP,
+                    lengthKm = 12.0,
+                    tolerancePct = 10,
+                    activity = ActivityType.ROAD,
+                    seed = 42L
+                )
+            )
+            assertEquals(EffectiveLoopMode.FREE_LOOP, resp.effectiveLoopMode)
+            assertNull(resp.shortestDirectKm)
+            assertTrue(resp.routes.isNotEmpty())
+            for (r in resp.routes) {
+                assertLoopInvariants(r)
+            }
+        }
+    }
+
+    @Test
     fun `forest FREE_LOOP near Budy Glogowskie WALK 9km has zero route gaps and strict continuity`() {
         val gen = requireNotNull(loopGenerator)
         val req = RouteRequest(

@@ -4,6 +4,7 @@ import io.javalin.Javalin
 import io.javalin.http.Context
 import org.slf4j.LoggerFactory
 import pl.routeplanner.geocoding.GeocodingProvider
+import pl.routeplanner.routing.GeoMath
 import pl.routeplanner.routing.GraphHopperEngine
 import pl.routeplanner.routing.LoopGenerator
 import pl.routeplanner.routing.OneWayGenerator
@@ -36,16 +37,28 @@ class RouteController(
 
     private fun handleGeocode(ctx: Context) {
         val query = ctx.queryParam("q")?.trim().orEmpty()
+        if (query.length > 200) {
+            ctx.status(400).json(
+                ErrorResponse(
+                    error = "QUERY_TOO_LONG",
+                    message = "Zapytanie wyszukiwania jest zbyt długie (maks. 200 znaków)."
+                )
+            )
+            return
+        }
         if (query.length < 2) {
             ctx.status(200).json(GeocodeResponse(emptyList()))
             return
         }
-        val lat = ctx.queryParam("lat")?.toDoubleOrNull()
-        val lng = ctx.queryParam("lng")?.toDoubleOrNull()
+        val rawLat = ctx.queryParam("lat")?.toDoubleOrNull()
+        val rawLng = ctx.queryParam("lng")?.toDoubleOrNull()
+        val validBias = rawLat != null && rawLng != null &&
+            rawLat.isFinite() && rawLng.isFinite() &&
+            rawLat in -90.0..90.0 && rawLng in -180.0..180.0
         val results = geocoding.search(
             query = query,
-            biasLat = lat,
-            biasLng = lng,
+            biasLat = if (validBias) rawLat else null,
+            biasLng = if (validBias) rawLng else null,
             bbox = engine.getBBox()
         )
         ctx.status(200).json(GeocodeResponse(results))
@@ -59,7 +72,7 @@ class RouteController(
             ctx.status(400).json(
                 ErrorResponse(
                     error = "INVALID_REQUEST",
-                    message = "Nieprawidłowy format zapytania JSON: ${ex.message}"
+                    message = "Nieprawidłowy format zapytania JSON."
                 )
             )
             return
@@ -107,11 +120,29 @@ class RouteController(
         if (target != null && !isValidCoord(target)) {
             return ErrorResponse("INVALID_TARGET", "Współrzędne punktu docelowego są nieprawidłowe.")
         }
-        if (req.lengthKm.isNaN() || req.lengthKm < 0.5 || req.lengthKm > 400.0) {
+        if (req.mode == RouteMode.ONE_WAY && target != null && GeoMath.haversineMeters(req.start, target) < 50.0) {
+            return ErrorResponse(
+                "START_EQUALS_TARGET",
+                "Punkt startowy i docelowy są zbyt blisko siebie (< 50 m). Wybierz inny cel lub tryb pętli."
+            )
+        }
+        if (!req.lengthKm.isFinite() || req.lengthKm < 0.5 || req.lengthKm > 400.0) {
             return ErrorResponse("INVALID_LENGTH", "Docelowa długość trasy musi mieścić się w zakresie 0.5–400 km.")
         }
-        if (req.tolerancePct !in setOf(5, 10) && req.tolerancePct !in 1..50) {
-            return ErrorResponse("INVALID_TOLERANCE", "Tolerancja długości musi wynosić 5% lub 10%.")
+        if (req.tolerancePct !in 1..50) {
+            return ErrorResponse("INVALID_TOLERANCE", "Tolerancja długości musi mieścić się w zakresie 1–50%.")
+        }
+        val surfaces = req.resolvedSurfaces()
+        val allAvoided = surfaces.asphalt == SurfacePreference.AVOID &&
+            surfaces.paving == SurfacePreference.AVOID &&
+            surfaces.compactedGravel == SurfacePreference.AVOID &&
+            surfaces.looseGravel == SurfacePreference.AVOID &&
+            surfaces.dirtForest == SurfacePreference.AVOID
+        if (allAvoided) {
+            return ErrorResponse(
+                "ALL_SURFACES_AVOIDED",
+                "Co najmniej jedna kategoria nawierzchni musi być dozwolona lub preferowana."
+            )
         }
         val bbox = engine.getBBox()
         val margin = 0.05
@@ -131,7 +162,7 @@ class RouteController(
     }
 
     private fun isValidCoord(pt: LatLng): Boolean =
-        !pt.lat.isNaN() && !pt.lng.isNaN() && pt.lat in -90.0..90.0 && pt.lng in -180.0..180.0
+        pt.lat.isFinite() && pt.lng.isFinite() && pt.lat in -90.0..90.0 && pt.lng in -180.0..180.0
 
     private fun isInsideBBox(pt: LatLng, bbox: BBox, margin: Double): Boolean =
         pt.lat in (bbox.minLat - margin)..(bbox.maxLat + margin) &&

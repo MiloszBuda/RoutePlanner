@@ -119,6 +119,40 @@ class CorridorAndLoopUnitTest {
             outPoints, outEdges, parallelRetPoints, parallelRetEdges, start, turnaround
         )
         assertTrue(parallelOverlap > 90.0, "Parallel sidewalk within 40m must be detected as overlap, got $parallelOverlap%")
+
+        // 4. Long 2-vertex straight edge crossing perpendicularly near its start vertex should NOT
+        //    report 100% overlap (regression for single-vertex (fromIdx+toIdx)/2 bug)
+        val crossStart = LatLng(50.000, 22.000)
+        val crossTurn = LatLng(50.010, 22.000)
+        val crossOutPts = listOf(
+            RoutePoint(50.000, 22.000, 200.0),
+            RoutePoint(50.005, 22.000, 200.0), // crossing point X
+            RoutePoint(50.005, 22.012, 200.0), // 860m straight east (2-vertex edge!)
+            RoutePoint(50.010, 22.000, 200.0)
+        )
+        val crossOutEdges = listOf(
+            EdgeMetadata(10, 0, 1, SurfaceCategory.ASPHALT, false, "TERTIARY", 0.0, 556.0, false),
+            EdgeMetadata(11, 1, 2, SurfaceCategory.ASPHALT, false, "TERTIARY", 0.0, 860.0, false),
+            EdgeMetadata(12, 2, 3, SurfaceCategory.ASPHALT, false, "TERTIARY", 0.0, 1020.0, false)
+        )
+        val crossRetPts = listOf(
+            RoutePoint(50.010, 22.000, 200.0),
+            RoutePoint(50.005, 21.9999, 200.0), // passes within ~7m of crossing X, then heads far west
+            RoutePoint(50.005, 21.988, 200.0),
+            RoutePoint(50.000, 22.000, 200.0)
+        )
+        val crossRetEdges = listOf(
+            EdgeMetadata(20, 0, 1, SurfaceCategory.ASPHALT, false, "TERTIARY", 0.0, 556.0, false),
+            EdgeMetadata(21, 1, 2, SurfaceCategory.ASPHALT, false, "TERTIARY", 0.0, 860.0, false),
+            EdgeMetadata(22, 2, 3, SurfaceCategory.ASPHALT, false, "TERTIARY", 0.0, 1020.0, false)
+        )
+        val crossOverlap = CorridorBuilder.computeOverlapPct(
+            crossOutPts, crossOutEdges, crossRetPts, crossRetEdges, crossStart, crossTurn
+        )
+        assertTrue(
+            crossOverlap < 15.0,
+            "Perpendicular crossing at start of 860m 2-vertex edge should report small proportional overlap, got $crossOverlap%"
+        )
     }
 
     @Test

@@ -49,7 +49,7 @@ fun createApp(
         ctx.status(500).json(
             ErrorResponse(
                 error = "INTERNAL_ERROR",
-                message = ex.message ?: "Unexpected server error"
+                message = "Wystąpił wewnętrzny błąd serwera."
             )
         )
     }

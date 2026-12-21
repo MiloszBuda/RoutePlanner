@@ -98,4 +98,22 @@ class CustomModelBuilderTest {
         assertEquals("foot", CustomModelBuilder.baseProfileName(ActivityType.RUN))
         assertEquals("foot", CustomModelBuilder.baseProfileName(ActivityType.WALK))
     }
+
+    @Test
+    fun `missing-surface road_class fallback rules guard track_type == MISSING to avoid double penalties`() {
+        val req = sampleRequest(activity = ActivityType.MTB, surfaceMode = SurfaceMode.PREFER)
+        val model = CustomModelBuilder.buildRequestModel(req, elevationEnabled = false)
+
+        val roadClassFallbacks = model.priority.filter {
+            it.condition().contains("surface == MISSING") &&
+                (it.condition().contains("road_class == SERVICE") || it.condition().contains("road_class == FOOTWAY"))
+        }
+        assertTrue(roadClassFallbacks.isNotEmpty())
+        for (stmt in roadClassFallbacks) {
+            assertTrue(
+                stmt.condition().contains("track_type == MISSING"),
+                "Missing-surface road_class fallback must guard track_type == MISSING: ${stmt.condition()}"
+            )
+        }
+    }
 }
