@@ -15,7 +15,10 @@ import com.graphhopper.routing.weighting.Weighting
 import com.graphhopper.util.CustomModel
 import com.graphhopper.util.PMap
 import com.graphhopper.util.Parameters
+import com.graphhopper.util.exceptions.ConnectionNotFoundException
+import com.graphhopper.util.exceptions.PointNotFoundException
 import com.graphhopper.util.shapes.GHPoint
+import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import pl.routeplanner.api.BBox
 import pl.routeplanner.api.LatLng
@@ -342,5 +345,24 @@ class GraphHopperEngine(
     override fun close() {
         hopper?.close()
         hopper = null
+    }
+
+    companion object {
+        /**
+         * Logs raw GraphHopper routing errors server-side and returns a clean localized
+         * Polish user-facing error message without leaking raw English exception internals.
+         */
+        fun localizeRoutingErrors(errors: List<Throwable>, logger: Logger, context: String): String {
+            val raw = errors.joinToString("; ") { "${it.javaClass.simpleName}: ${it.message}" }
+            logger.warn("GraphHopper routing error ({}): {}", context, raw)
+            return when {
+                errors.any { it is PointNotFoundException } ->
+                    "Nie znaleziono dostępnej drogi w pobliżu jednego z wybranych punktów. Przesuń znacznik bliżej drogi w granicach załadowanej mapy."
+                errors.any { it is ConnectionNotFoundException } ->
+                    "Nie udało się znaleźć połączenia między wybranymi punktami dla aktualnych filtrów nawierzchni i aktywności."
+                else ->
+                    "Nie udało się wyznaczyć trasy dla wybranych punktów i ustawień."
+            }
+        }
     }
 }

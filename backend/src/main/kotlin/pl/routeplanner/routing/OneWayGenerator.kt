@@ -55,8 +55,9 @@ class OneWayGenerator(
         // Step 1: Compute shortest valid direct route A -> B (D_min)
         val directResp = engine.route(listOf(request.start, target), profile, customModel, includePathDetails = true)
         if (directResp.hasErrors()) {
-            val errMsg = directResp.errors.joinToString("; ") { it.message ?: it.javaClass.simpleName }
-            throw IllegalStateException("Cannot find route between start and target: $errMsg")
+            throw IllegalStateException(
+                GraphHopperEngine.localizeRoutingErrors(directResp.errors, logger, "ONE_WAY direct")
+            )
         }
         val directPath = directResp.best
         val directCandidate = evaluatePath(request, target, directPath)

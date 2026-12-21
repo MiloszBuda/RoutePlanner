@@ -166,14 +166,33 @@ object SegmentExtractor {
         )
     }
 
-    private fun extractPoints(path: ResponsePath, elevationEnabled: Boolean): List<RoutePoint> {
+    internal fun extractPoints(path: ResponsePath, elevationEnabled: Boolean): List<RoutePoint> {
         val pts = path.points
         val is3D = elevationEnabled && pts.is3D
-        val list = ArrayList<RoutePoint>(pts.size())
-        for (i in 0 until pts.size()) {
+        val size = pts.size()
+        val list = ArrayList<RoutePoint>(size)
+
+        // Pre-scan first finite elevation so leading DEM NaN voids don't create 0.0 m sea-level cliffs
+        var lastValidEle = 0.0
+        if (is3D) {
+            for (i in 0 until size) {
+                val raw = pts.getEle(i)
+                if (raw.isFinite()) {
+                    lastValidEle = round1(raw)
+                    break
+                }
+            }
+        }
+
+        for (i in 0 until size) {
             val ele = if (is3D) {
                 val raw = pts.getEle(i)
-                if (raw.isNaN()) 0.0 else round1(raw)
+                if (raw.isFinite()) {
+                    lastValidEle = round1(raw)
+                    lastValidEle
+                } else {
+                    lastValidEle
+                }
             } else {
                 0.0
             }
@@ -405,7 +424,7 @@ object SegmentExtractor {
         return ((dEle / dist) * 100.0).coerceIn(-35.0, 35.0)
     }
 
-    private fun round1(v: Double): Double = (v * 10.0).roundToInt() / 10.0
+    internal fun round1(v: Double): Double = if (!v.isFinite()) 0.0 else (v * 10.0).roundToInt() / 10.0
 
     private class EnumMapLike {
         private val buckets = DoubleArray(SurfaceCategory.entries.size)

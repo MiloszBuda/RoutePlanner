@@ -187,16 +187,12 @@ object CorridorBuilder {
         val totalDist = outDist + retDist
         if (totalDist <= 1.0) return 0.0
 
-        val outEdgeIds = outboundEdges.map { it.edgeId }.filter { it >= 0 }.toHashSet()
-        val retEdgeIds = returnEdges.map { it.edgeId }.filter { it >= 0 }.toHashSet()
-
         val outGrid = buildSpatialGrid(outboundPoints, start, turnaround, junctionExemptM, cellSizeM = corridorRadiusM)
         val retGrid = buildSpatialGrid(returnPoints, start, turnaround, junctionExemptM, cellSizeM = corridorRadiusM)
 
         val (outRepeatedM, outEligibleM) = measureLegOverlapAndEligibleM(
             legPoints = outboundPoints,
             legEdges = outboundEdges,
-            otherEdgeIds = retEdgeIds,
             otherGrid = retGrid,
             start = start,
             turnaround = turnaround,
@@ -206,7 +202,6 @@ object CorridorBuilder {
         val (retRepeatedM, retEligibleM) = measureLegOverlapAndEligibleM(
             legPoints = returnPoints,
             legEdges = returnEdges,
-            otherEdgeIds = outEdgeIds,
             otherGrid = outGrid,
             start = start,
             turnaround = turnaround,
@@ -222,13 +217,15 @@ object CorridorBuilder {
 
     /**
      * Evaluates overlap and non-exempt eligible length at ~25 m sub-segment resolution along
-     * every edge so 2-vertex / long straight rural edges are measured proportionally instead of
-     * being all-or-nothing at a single vertex index.
+     * every edge using purely geometric proximity to [otherGrid].
+     *
+     * Avoiding an edgeId-only shortcut ensures that disjoint opposite halves of a split edge
+     * (`V -> N2` outbound and `N1 -> V` return sharing `edgeId = E`) accurately report `0%`
+     * overlap while genuinely retraced edges still report `100%`.
      */
     private fun measureLegOverlapAndEligibleM(
         legPoints: List<RoutePoint>,
         legEdges: List<EdgeMetadata>,
-        otherEdgeIds: Set<Int>,
         otherGrid: SpatialPointGrid,
         start: LatLng,
         turnaround: LatLng,
@@ -245,7 +242,6 @@ object CorridorBuilder {
             val toIdx = edge.toPointIdx.coerceIn(fromIdx, legPoints.lastIndex)
             if (toIdx <= fromIdx) continue
 
-            val sharedEdgeId = edge.edgeId >= 0 && edge.edgeId in otherEdgeIds
             var geomLen = 0.0
             for (i in fromIdx until toIdx) {
                 val p0 = legPoints[i]
@@ -271,13 +267,9 @@ object CorridorBuilder {
                     if (isInsideExemptZone(mLat, mLng, start, turnaround, junctionExemptM)) continue
                     eligibleM += chunkWeightM
 
-                    if (sharedEdgeId) {
+                    val mXY = GeoMath.toLocalXY(start, LatLng(mLat, mLng))
+                    if (otherGrid.hasPointWithinSq(mXY.x, mXY.y, radiusSq)) {
                         repeatedM += chunkWeightM
-                    } else {
-                        val mXY = GeoMath.toLocalXY(start, LatLng(mLat, mLng))
-                        if (otherGrid.hasPointWithinSq(mXY.x, mXY.y, radiusSq)) {
-                            repeatedM += chunkWeightM
-                        }
                     }
                 }
             }

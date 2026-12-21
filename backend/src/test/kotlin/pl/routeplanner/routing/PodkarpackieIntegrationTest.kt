@@ -484,6 +484,33 @@ class PodkarpackieIntegrationTest {
             assertEquals(400, longQueryResp.statusCode())
             assertEquals("QUERY_TOO_LONG", mapper.readValue(longQueryResp.body(), ErrorResponse::class.java).error)
 
+            // 2f. Point inside rectangular bbox but outside OSM polygon (Ukraine 49.85, 23.45) -> localized Polish 422
+            val outsidePolyBody = """
+                {
+                  "start": {"lat": 49.85, "lng": 23.45},
+                  "target": {"lat": 50.0375, "lng": 22.0047},
+                  "mode": "ONE_WAY",
+                  "lengthKm": 20.0,
+                  "tolerancePct": 10,
+                  "activity": "ROAD"
+                }
+            """.trimIndent()
+            val outsidePolyResp = client.send(
+                HttpRequest.newBuilder()
+                    .uri(URI.create("http://localhost:$port/api/routes"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(outsidePolyBody))
+                    .build(),
+                HttpResponse.BodyHandlers.ofString()
+            )
+            assertEquals(422, outsidePolyResp.statusCode())
+            val outsidePolyErr = mapper.readValue(outsidePolyResp.body(), ErrorResponse::class.java)
+            assertEquals("ROUTE_NOT_FOUND", outsidePolyErr.error)
+            assertFalse(
+                outsidePolyErr.message.contains("Cannot find point", ignoreCase = true),
+                "422 message must be localized Polish without English GraphHopper leak, got: ${outsidePolyErr.message}"
+            )
+
             // 3. POST /api/routes with mode=LOOP and target=null -> 200 OK FREE_LOOP
             val loopBody = """
                 {

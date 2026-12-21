@@ -86,8 +86,9 @@ class LoopGenerator(
                 includePathDetails = false
             )
             if (directResp.hasErrors()) {
-                val errMsg = directResp.errors.joinToString("; ") { it.message ?: it.javaClass.simpleName }
-                throw IllegalStateException("Nie udało się wyznaczyć trasy w kierunku wybranego celu: $errMsg")
+                throw IllegalStateException(
+                    GraphHopperEngine.localizeRoutingErrors(directResp.errors, logger, "LOOP direct")
+                )
             }
             val dMinM = directResp.best.distance
             if (dMinM < 80.0) {

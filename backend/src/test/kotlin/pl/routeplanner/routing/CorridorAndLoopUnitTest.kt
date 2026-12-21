@@ -1,9 +1,14 @@
 package pl.routeplanner.routing
 
+import com.graphhopper.ResponsePath
 import com.graphhopper.routing.weighting.Weighting
 import com.graphhopper.util.EdgeIteratorState
+import com.graphhopper.util.PointList
+import com.graphhopper.util.exceptions.ConnectionNotFoundException
+import com.graphhopper.util.exceptions.PointNotFoundException
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
+import org.slf4j.LoggerFactory
 import pl.routeplanner.api.*
 import java.lang.reflect.Proxy
 import java.util.BitSet
@@ -153,6 +158,83 @@ class CorridorAndLoopUnitTest {
             crossOverlap < 15.0,
             "Perpendicular crossing at start of 860m 2-vertex edge should report small proportional overlap, got $crossOverlap%"
         )
+
+        // 5. Disjoint opposite halves of the SAME split edge (V -> N2 outbound, N1 -> V return, both edgeId = 777)
+        //    must report 0% overlap, NOT falsely 100%!
+        val splitStart = LatLng(50.005, 22.000) // mid-edge V
+        val splitTurn = LatLng(50.005, 22.012)  // east turnaround
+        val splitOutPts = listOf(
+            RoutePoint(50.005, 22.000, 200.0), // V
+            RoutePoint(50.009, 22.000, 200.0), // N2 (445m north, edge 777)
+            RoutePoint(50.009, 22.012, 200.0),
+            RoutePoint(50.005, 22.012, 200.0)  // turnaround
+        )
+        val splitOutEdges = listOf(
+            EdgeMetadata(777, 0, 1, SurfaceCategory.ASPHALT, false, "TERTIARY", 0.0, 445.0, false),
+            EdgeMetadata(778, 1, 2, SurfaceCategory.ASPHALT, false, "TERTIARY", 0.0, 860.0, false),
+            EdgeMetadata(779, 2, 3, SurfaceCategory.ASPHALT, false, "TERTIARY", 0.0, 445.0, false)
+        )
+        val splitRetPts = listOf(
+            RoutePoint(50.005, 22.012, 200.0), // turnaround
+            RoutePoint(50.001, 22.012, 200.0),
+            RoutePoint(50.001, 22.000, 200.0), // N1
+            RoutePoint(50.005, 22.000, 200.0)  // V (445m south->north, SAME edgeId 777!)
+        )
+        val splitRetEdges = listOf(
+            EdgeMetadata(780, 0, 1, SurfaceCategory.ASPHALT, false, "TERTIARY", 0.0, 445.0, false),
+            EdgeMetadata(781, 1, 2, SurfaceCategory.ASPHALT, false, "TERTIARY", 0.0, 860.0, false),
+            EdgeMetadata(777, 2, 3, SurfaceCategory.ASPHALT, false, "TERTIARY", 0.0, 445.0, false)
+        )
+        val splitOverlap = CorridorBuilder.computeOverlapPct(
+            splitOutPts, splitOutEdges, splitRetPts, splitRetEdges, splitStart, splitTurn
+        )
+        assertEquals(0.0, splitOverlap, 0.1, "Disjoint opposite halves of split edgeId 777 must report 0% overlap")
+    }
+
+    @Test
+    fun `SegmentExtractor carries forward valid elevation over DEM NaN voids and guards round1`() {
+        val pts = PointList(6, true)
+        pts.add(50.000, 22.000, Double.NaN)
+        pts.add(50.001, 22.000, 500.0)
+        pts.add(50.002, 22.000, Double.NaN)
+        pts.add(50.003, 22.000, 510.0)
+        pts.add(50.004, 22.000, Double.POSITIVE_INFINITY)
+        pts.add(50.005, 22.000, 515.0)
+
+        val path = ResponsePath()
+        path.points = pts
+
+        val extracted = SegmentExtractor.extractPoints(path, elevationEnabled = true)
+        assertEquals(listOf(500.0, 500.0, 500.0, 510.0, 510.0, 515.0), extracted.map { it.ele })
+
+        val (gain, loss) = SegmentExtractor.computeElevationGainLoss(extracted)
+        assertEquals(15, gain)
+        assertEquals(0, loss)
+
+        assertEquals(0.0, SegmentExtractor.round1(Double.NaN))
+        assertEquals(0.0, SegmentExtractor.round1(Double.POSITIVE_INFINITY))
+        assertEquals(0.0, SegmentExtractor.round1(Double.NEGATIVE_INFINITY))
+        assertEquals(12.3, SegmentExtractor.round1(12.34))
+    }
+
+    @Test
+    fun `GraphHopperEngine localizeRoutingErrors returns clean Polish messages without English leaks`() {
+        val log = LoggerFactory.getLogger(CorridorAndLoopUnitTest::class.java)
+        val ptMsg = GraphHopperEngine.localizeRoutingErrors(
+            listOf(PointNotFoundException("Cannot find point 0: 49.85,23.45", 0)),
+            log,
+            "test"
+        )
+        assertFalse(ptMsg.contains("Cannot find point", ignoreCase = true))
+        assertTrue(ptMsg.contains("drogi", ignoreCase = true))
+
+        val connMsg = GraphHopperEngine.localizeRoutingErrors(
+            listOf(ConnectionNotFoundException("Connection between locations not found", emptyMap())),
+            log,
+            "test"
+        )
+        assertFalse(connMsg.contains("Connection between", ignoreCase = true))
+        assertTrue(connMsg.contains("połączenia", ignoreCase = true))
     }
 
     @Test
