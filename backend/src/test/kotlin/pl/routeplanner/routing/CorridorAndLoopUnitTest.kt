@@ -1,0 +1,195 @@
+package pl.routeplanner.routing
+
+import com.graphhopper.routing.weighting.Weighting
+import com.graphhopper.util.EdgeIteratorState
+import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Test
+import pl.routeplanner.api.*
+import java.lang.reflect.Proxy
+import java.util.BitSet
+
+class CorridorAndLoopUnitTest {
+
+    private fun fakeEdgeState(edgeId: Int): EdgeIteratorState {
+        return Proxy.newProxyInstance(
+            EdgeIteratorState::class.java.classLoader,
+            arrayOf(EdgeIteratorState::class.java)
+        ) { _, method, _ ->
+            when (method.name) {
+                "getEdge" -> edgeId
+                else -> 0
+            }
+        } as EdgeIteratorState
+    }
+
+    private fun fakeDelegateWeighting(baseWeight: Double, baseMillis: Long): Weighting {
+        return object : Weighting {
+            override fun calcMinWeightPerDistance(): Double = 0.05
+            override fun calcEdgeWeight(edgeState: EdgeIteratorState, reverse: Boolean): Double = baseWeight
+            override fun calcEdgeMillis(edgeState: EdgeIteratorState, reverse: Boolean): Long = baseMillis
+            override fun calcTurnWeight(inEdge: Int, viaNode: Int, outEdge: Int): Double = 0.0
+            override fun calcTurnMillis(inEdge: Int, viaNode: Int, outEdge: Int): Long = 0L
+            override fun hasTurnCosts(): Boolean = false
+            override fun getName(): String = "custom"
+        }
+    }
+
+    @Test
+    fun `CorridorPenaltyWeighting multiplies penalized edges and preserves LM admissibility`() {
+        val penalized = BitSet()
+        penalized.set(42)
+        val delegate = fakeDelegateWeighting(baseWeight = 10.0, baseMillis = 5000L)
+        val weighting = CorridorPenaltyWeighting(delegate, penalized, penaltyMultiplier = 5.0)
+
+        assertEquals(0.05, weighting.calcMinWeightPerDistance(), 1e-9)
+        assertEquals(50.0, weighting.calcEdgeWeight(fakeEdgeState(42), false), 1e-6)
+        assertEquals(10.0, weighting.calcEdgeWeight(fakeEdgeState(99), false), 1e-6)
+        // Travel time must NOT be inflated by penalty multiplier
+        assertEquals(5000L, weighting.calcEdgeMillis(fakeEdgeState(42), false))
+
+        // Reject invalid multiplier < 1.0 or Infinity
+        assertThrows(IllegalArgumentException::class.java) {
+            CorridorPenaltyWeighting(delegate, penalized, penaltyMultiplier = 0.5)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            CorridorPenaltyWeighting(delegate, penalized, penaltyMultiplier = Double.POSITIVE_INFINITY)
+        }
+    }
+
+    @Test
+    fun `adaptiveExemptRadiusM scales properly between 100m and 500m`() {
+        assertEquals(100.0, CorridorBuilder.adaptiveExemptRadiusM(1.0), 0.1)
+        assertEquals(320.0, CorridorBuilder.adaptiveExemptRadiusM(4.0), 0.1)
+        assertEquals(500.0, CorridorBuilder.adaptiveExemptRadiusM(20.0), 0.1)
+        assertEquals(500.0, CorridorBuilder.adaptiveExemptRadiusM(60.0), 0.1)
+    }
+
+    @Test
+    fun `computeOverlapPct returns 0 for disjoint loop and ~100 for identical out-and-back`() {
+        val start = LatLng(50.000, 22.000)
+        val turnaround = LatLng(50.020, 22.000) // ~2.2 km north
+
+        // Outbound goes east bow: (0,0) -> (0.010, +0.012) -> (0.020, 0)
+        val outPoints = listOf(
+            RoutePoint(50.000, 22.000, 200.0),
+            RoutePoint(50.010, 22.012, 200.0),
+            RoutePoint(50.020, 22.000, 200.0)
+        )
+        val outEdges = listOf(
+            EdgeMetadata(1, 0, 1, SurfaceCategory.ASPHALT, false, "TERTIARY", 0.0, 1400.0, false),
+            EdgeMetadata(2, 1, 2, SurfaceCategory.ASPHALT, false, "TERTIARY", 0.0, 1400.0, false)
+        )
+
+        // 1. Completely disjoint return goes west bow: (0.020, 0) -> (0.010, -0.012) -> (0,0)
+        val disjointRetPoints = listOf(
+            RoutePoint(50.020, 22.000, 200.0),
+            RoutePoint(50.010, 21.988, 200.0),
+            RoutePoint(50.000, 22.000, 200.0)
+        )
+        val disjointRetEdges = listOf(
+            EdgeMetadata(3, 0, 1, SurfaceCategory.ASPHALT, false, "TERTIARY", 0.0, 1400.0, false),
+            EdgeMetadata(4, 1, 2, SurfaceCategory.ASPHALT, false, "TERTIARY", 0.0, 1400.0, false)
+        )
+
+        val disjointOverlap = CorridorBuilder.computeOverlapPct(
+            outPoints, outEdges, disjointRetPoints, disjointRetEdges, start, turnaround
+        )
+        assertEquals(0.0, disjointOverlap, 0.1, "Disjoint loop should have 0% overlap")
+
+        // 2. Exact out-and-back retracing the same edges in reverse
+        val sameRetPoints = outPoints.reversed()
+        val sameRetEdges = listOf(
+            EdgeMetadata(2, 0, 1, SurfaceCategory.ASPHALT, false, "TERTIARY", 0.0, 1400.0, false),
+            EdgeMetadata(1, 1, 2, SurfaceCategory.ASPHALT, false, "TERTIARY", 0.0, 1400.0, false)
+        )
+        val outAndBackOverlap = CorridorBuilder.computeOverlapPct(
+            outPoints, outEdges, sameRetPoints, sameRetEdges, start, turnaround
+        )
+        assertEquals(100.0, outAndBackOverlap, 0.5, "Out-and-back should report ~100% overlap")
+
+        // 3. Parallel sidewalk 20m away (different edgeIds!) should STILL be caught by 40m corridor
+        val parallelRetPoints = outPoints.reversed().map {
+            RoutePoint(it.lat, it.lng + 0.00025, it.ele) // ~18m east
+        }
+        val parallelRetEdges = listOf(
+            EdgeMetadata(91, 0, 1, SurfaceCategory.PAVING, false, "FOOTWAY", 0.0, 1400.0, false),
+            EdgeMetadata(92, 1, 2, SurfaceCategory.PAVING, false, "FOOTWAY", 0.0, 1400.0, false)
+        )
+        val parallelOverlap = CorridorBuilder.computeOverlapPct(
+            outPoints, outEdges, parallelRetPoints, parallelRetEdges, start, turnaround
+        )
+        assertTrue(parallelOverlap > 90.0, "Parallel sidewalk within 40m must be detected as overlap, got $parallelOverlap%")
+    }
+
+    @Test
+    fun `mergeLoopLegs preserves strict segment continuity for exact and slightly offset turnaround`() {
+        val outPoints = listOf(
+            RoutePoint(50.000, 22.000, 200.0),
+            RoutePoint(50.005, 22.005, 210.0),
+            RoutePoint(50.010, 22.000, 220.0)
+        )
+        val outEdges = listOf(
+            EdgeMetadata(1, 0, 1, SurfaceCategory.ASPHALT, false, "TERTIARY", 1.0, 650.0, false),
+            EdgeMetadata(2, 1, 2, SurfaceCategory.COMPACTED_GRAVEL, false, "TRACK", 1.0, 650.0, false)
+        )
+        val outData = ExtractedRouteData(
+            points = outPoints,
+            edges = outEdges,
+            segments = SegmentExtractor.groupContiguousSegments(outEdges),
+            surfaceBreakdown = SurfaceBreakdown(50.0, 0.0, 50.0, 0.0, 0.0, 0.0, 0.0),
+            totalDistanceM = 1300.0,
+            elevationGainM = 20,
+            elevationLossM = 0,
+            busyRoadPct = 0.0,
+            edgeIds = setOf(1, 2)
+        )
+
+        val retPoints = listOf(
+            RoutePoint(50.010, 22.000, 220.0),
+            RoutePoint(50.005, 21.995, 210.0),
+            RoutePoint(50.000, 22.000, 200.0)
+        )
+        val retEdges = listOf(
+            EdgeMetadata(3, 0, 1, SurfaceCategory.DIRT_FOREST, false, "PATH", -1.0, 650.0, false),
+            EdgeMetadata(4, 1, 2, SurfaceCategory.ASPHALT, false, "TERTIARY", -1.0, 650.0, false)
+        )
+        val retData = ExtractedRouteData(
+            points = retPoints,
+            edges = retEdges,
+            segments = SegmentExtractor.groupContiguousSegments(retEdges),
+            surfaceBreakdown = SurfaceBreakdown(50.0, 0.0, 0.0, 0.0, 50.0, 0.0, 0.0),
+            totalDistanceM = 1300.0,
+            elevationGainM = 0,
+            elevationLossM = 20,
+            busyRoadPct = 0.0,
+            edgeIds = setOf(3, 4)
+        )
+
+        val merged = SegmentExtractor.mergeLoopLegs(outData, retData, elevationEnabled = true)
+        assertEquals(5, merged.points.size)
+        assertEquals(2600.0, merged.totalDistanceM, 0.1)
+        assertTrue(SpurTrimmer.isStrictlyContiguous(merged.points, merged.edges))
+        assertEquals(0, merged.segments.first().fromIdx)
+        assertEquals(merged.points.lastIndex, merged.segments.last().toIdx)
+        for (i in 0 until merged.segments.lastIndex) {
+            assertEquals(merged.segments[i].toIdx, merged.segments[i + 1].fromIdx)
+        }
+    }
+
+    @Test
+    fun `RouteScorer strongly prefers low-overlap loop over high-overlap loop`() {
+        val req = RouteRequest(
+            start = LatLng(50.0375, 22.0047),
+            target = null,
+            mode = RouteMode.LOOP,
+            lengthKm = 20.0,
+            tolerancePct = 10,
+            activity = ActivityType.ROAD
+        )
+        val breakdown = SurfaceBreakdown(95.0, 5.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+        val disjoint = CandidateMetrics(20.0, 0.0, true, 2.0, 0, 120, 120, breakdown, 0.0, setOf(1, 2), overlapPct = 2.0)
+        val overlapping = CandidateMetrics(20.0, 0.0, true, 2.0, 0, 120, 120, breakdown, 0.0, setOf(3, 4), overlapPct = 35.0)
+
+        assertTrue(RouteScorer.score(req, disjoint) > RouteScorer.score(req, overlapping) + 20.0)
+    }
+}
