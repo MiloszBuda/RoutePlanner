@@ -36,9 +36,14 @@ object SegmentExtractor {
 
         // Trim immediate dead-end spurs (out-and-back U-turns)
         val trimmed = SpurTrimmer.trim(rawPoints, rawEdges)
-        val points = trimmed.points
-        val edges = trimmed.edges
+        return buildExtractedData(trimmed.points, trimmed.edges, elevationEnabled)
+    }
 
+    fun buildExtractedData(
+        points: List<RoutePoint>,
+        edges: List<EdgeMetadata>,
+        elevationEnabled: Boolean
+    ): ExtractedRouteData {
         val totalDistanceM = if (edges.isNotEmpty()) {
             edges.sumOf { it.distanceM }
         } else {

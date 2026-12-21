@@ -115,7 +115,8 @@ class LoopGenerator(
                             targetM = targetM,
                             minAcceptableM = minAcceptableM,
                             maxAcceptableM = maxAcceptableM,
-                            exemptRadiusM = exemptRadiusM
+                            exemptRadiusM = exemptRadiusM,
+                            trimSyntheticTurnaroundTail = (effectiveLoopMode != EffectiveLoopMode.VIA_TARGET)
                         )
                     } catch (ex: Exception) {
                         logger.debug("Loop candidate failed: {}", ex.message)
@@ -274,7 +275,8 @@ class LoopGenerator(
         targetM: Double,
         minAcceptableM: Double,
         maxAcceptableM: Double,
-        exemptRadiusM: Double
+        exemptRadiusM: Double,
+        trimSyntheticTurnaroundTail: Boolean
     ): EvaluatedLoop? {
         val start = request.start
 
@@ -430,27 +432,87 @@ class LoopGenerator(
             engine.unregisterCorridorPenalty(penaltyId)
         }
 
-        // Step 5: Merge independently-trimmed outbound + return legs into one continuous loop
-        val merged = SegmentExtractor.mergeLoopLegs(outExtracted, retExtracted, engine.elevationEnabled)
+        // Step 5: For synthetic turnarounds (FREE_LOOP / DIRECTION_ONLY), peel any out-and-back
+        // turnaround tail ("ogonek") at the seam between outbound and return BEFORE merging & scoring.
+        // Never snip explicit user VIA_TARGET destinations!
+        var finalOutExtracted = outExtracted
+        var finalRetExtracted = retExtracted
+        var finalTurnaround = snappedTurnaround
+
+        if (trimSyntheticTurnaroundTail) {
+            val seamTrimmed = SpurTrimmer.trimLoopSeam(
+                outbound = finalOutExtracted,
+                returnLeg = finalRetExtracted,
+                turnaround = finalTurnaround,
+                elevationEnabled = engine.elevationEnabled
+            )
+            finalOutExtracted = seamTrimmed.outbound
+            finalRetExtracted = seamTrimmed.returnLeg
+            finalTurnaround = seamTrimmed.turnaround
+
+            // If peeling a large dead-end tail dropped the loop below tolerance, attempt one clean
+            // follow-up return re-tune starting from the cleaned junction `finalTurnaround` so we
+            // recover distance without re-entering the dead-end tail!
+            val trimmedTotalM = finalOutExtracted.totalDistanceM + finalRetExtracted.totalDistanceM
+            if (seamTrimmed.trimmedDistanceM > 250.0 && trimmedTotalM < minAcceptableM) {
+                val reTunedRet = tryRecoverReturnAfterTailTrim(
+                    request = request,
+                    start = start,
+                    cleanTurnaround = finalTurnaround,
+                    trimmedOutbound = finalOutExtracted,
+                    spec = spec,
+                    targetM = targetM,
+                    minAcceptableM = minAcceptableM,
+                    maxAcceptableM = maxAcceptableM,
+                    exemptRadiusM = exemptRadiusM,
+                    profile = profile,
+                    customModel = customModel
+                )
+                if (reTunedRet != null) {
+                    // Re-run seam peel on the recovered return just in case it created a tiny new tail
+                    val rePeel = SpurTrimmer.trimLoopSeam(
+                        outbound = finalOutExtracted,
+                        returnLeg = reTunedRet,
+                        turnaround = finalTurnaround,
+                        elevationEnabled = engine.elevationEnabled
+                    )
+                    val recoveredTotalM = rePeel.outbound.totalDistanceM + rePeel.returnLeg.totalDistanceM
+                    if (abs(recoveredTotalM - targetM) < abs(trimmedTotalM - targetM)) {
+                        finalOutExtracted = rePeel.outbound
+                        finalRetExtracted = rePeel.returnLeg
+                        finalTurnaround = rePeel.turnaround
+                    }
+                }
+            }
+        }
+
+        // Merge independently-trimmed outbound + return legs into one continuous loop
+        val merged = SegmentExtractor.mergeLoopLegs(finalOutExtracted, finalRetExtracted, engine.elevationEnabled)
 
         // Step 6: Compute honest overlapPct (40 m corridor, 40 m junction exemption) & leg-weighted backtracking
         val overlapPct = CorridorBuilder.computeOverlapPct(
-            outboundPoints = outExtracted.points,
-            outboundEdges = outExtracted.edges,
-            returnPoints = retExtracted.points,
-            returnEdges = retExtracted.edges,
+            outboundPoints = finalOutExtracted.points,
+            outboundEdges = finalOutExtracted.edges,
+            returnPoints = finalRetExtracted.points,
+            returnEdges = finalRetExtracted.edges,
             start = start,
-            turnaround = snappedTurnaround
+            turnaround = finalTurnaround
         )
 
-        val outBacktrack = BacktrackAnalyzer.analyze(start, snappedTurnaround, outExtracted.points, outExtracted.totalDistanceM)
-        val retBacktrack = BacktrackAnalyzer.analyze(snappedTurnaround, start, retExtracted.points, retExtracted.totalDistanceM)
+        val outBacktrack = BacktrackAnalyzer.analyze(start, finalTurnaround, finalOutExtracted.points, finalOutExtracted.totalDistanceM)
+        val retBacktrack = BacktrackAnalyzer.analyze(finalTurnaround, start, finalRetExtracted.points, finalRetExtracted.totalDistanceM)
         val totalM = merged.totalDistanceM.coerceAtLeast(1.0)
         val weightedBacktrackPct = (
-            (outBacktrack.backtrackPct * outExtracted.totalDistanceM) +
-                (retBacktrack.backtrackPct * retExtracted.totalDistanceM)
+            (outBacktrack.backtrackPct * finalOutExtracted.totalDistanceM) +
+                (retBacktrack.backtrackPct * finalRetExtracted.totalDistanceM)
             ) / totalM
         val totalSharpTurns = outBacktrack.sharpTurnCount + retBacktrack.sharpTurnCount
+        val seamTurnAngle = if (trimSyntheticTurnaroundTail) {
+            SpurTrimmer.seamTurnAngleDeg(finalOutExtracted.points, finalRetExtracted.points)
+        } else {
+            0.0
+        }
+        val hasTurnaroundUturn = trimSyntheticTurnaroundTail && seamTurnAngle >= 165.0
 
         val distanceKm = merged.totalDistanceM / 1000.0
         val distanceErrorPct = if (request.lengthKm > 0.0) {
@@ -471,14 +533,15 @@ class LoopGenerator(
             surfaceBreakdown = merged.surfaceBreakdown,
             busyRoadPct = merged.busyRoadPct,
             edgeIds = merged.edgeIds,
-            overlapPct = overlapPct
+            overlapPct = overlapPct,
+            hasTurnaroundUturn = hasTurnaroundUturn
         )
 
         val score = RouteScorer.score(request, metrics)
         val strictValid = RouteScorer.satisfiesStrictSurface(request, merged.surfaceBreakdown)
 
         return EvaluatedLoop(
-            turnaround = snappedTurnaround,
+            turnaround = finalTurnaround,
             merged = merged,
             totalGhTimeMs = outPath.time + retPath.time,
             rawTotalDistM = (outPath.distance + retPath.distance).coerceAtLeast(1.0),
@@ -489,6 +552,72 @@ class LoopGenerator(
             score = score,
             strictValid = strictValid
         )
+    }
+
+    private fun tryRecoverReturnAfterTailTrim(
+        request: RouteRequest,
+        start: LatLng,
+        cleanTurnaround: LatLng,
+        trimmedOutbound: ExtractedRouteData,
+        spec: LoopCandidateSpec,
+        targetM: Double,
+        minAcceptableM: Double,
+        maxAcceptableM: Double,
+        exemptRadiusM: Double,
+        profile: String,
+        customModel: CustomModel
+    ): ExtractedRouteData? {
+        val straightDistM = GeoMath.haversineMeters(start, cleanTurnaround)
+        if (straightDistM < 80.0) return null
+
+        val penalizedBitSet = engine.buildOutboundCorridorBitSet(
+            outboundPoints = trimmedOutbound.points,
+            outboundEdges = trimmedOutbound.edges,
+            start = start,
+            turnaround = cleanTurnaround,
+            exemptRadiusM = exemptRadiusM
+        )
+        val penaltyId = engine.registerCorridorPenalty(
+            penalizedEdges = penalizedBitSet,
+            penaltyMultiplier = CorridorPenaltyWeighting.DEFAULT_PENALTY_MULTIPLIER
+        )
+        return try {
+            val remainingTargetM = (targetM - trimmedOutbound.totalDistanceM).coerceAtLeast(straightDistM * 0.9)
+            val remainingMinM = (minAcceptableM - trimmedOutbound.totalDistanceM).coerceAtLeast(straightDistM * 0.7)
+            val remainingMaxM = (maxAcceptableM - trimmedOutbound.totalDistanceM).coerceAtLeast(remainingMinM + 100.0)
+
+            val retWaypoints = tuneLegWaypoints(
+                legStart = cleanTurnaround,
+                legEnd = start,
+                axisStart = start,
+                axisEnd = cleanTurnaround,
+                side = -spec.outSide,
+                tPos = spec.retT,
+                hScale = spec.retHScale * 1.15,
+                straightDistM = straightDistM,
+                legTargetM = remainingTargetM,
+                minLegM = remainingMinM,
+                maxLegM = remainingMaxM,
+                profile = profile,
+                customModel = customModel,
+                corridorPenaltyId = penaltyId,
+                maxIterations = 3,
+                preferMinimalLateral = false
+            ) ?: return null
+
+            val resp = engine.route(
+                points = retWaypoints,
+                profile = profile,
+                customModel = customModel,
+                includePathDetails = true,
+                corridorPenaltyId = penaltyId
+            )
+            if (resp.hasErrors()) return null
+            val extracted = SegmentExtractor.extractAndTrim(resp.best, request.activity, engine.elevationEnabled)
+            if (extracted.points.size < 2 || extracted.edges.isEmpty()) null else extracted
+        } finally {
+            engine.unregisterCorridorPenalty(penaltyId)
+        }
     }
 
     /**

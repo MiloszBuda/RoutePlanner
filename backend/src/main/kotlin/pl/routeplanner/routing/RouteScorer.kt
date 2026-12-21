@@ -20,7 +20,8 @@ data class CandidateMetrics(
     val surfaceBreakdown: SurfaceBreakdown,
     val busyRoadPct: Double,
     val edgeIds: Set<Int>,
-    val overlapPct: Double = 0.0
+    val overlapPct: Double = 0.0,
+    val hasTurnaroundUturn: Boolean = false
 )
 
 /**
@@ -74,25 +75,30 @@ object RouteScorer {
         var score = 80.0
 
         // 1. Distance accuracy penalty
+        // Inside ±tol, keep distance weight gentle so clean low-overlap routes outrank
+        // exact-length routes with overlap/tails; outside ±tol, penalize steeply.
         val absErr = abs(m.distanceErrorPct)
         val tol = request.tolerancePct.toDouble()
         score -= if (absErr <= tol) {
-            absErr * 1.4 // up to -14 within ±10%
+            absErr * 0.65 // up to -6.5 within ±10%
         } else {
-            tol * 1.4 + (absErr - tol) * 4.0 // steep penalty outside tolerance
+            tol * 0.65 + (absErr - tol) * 4.0 // steep penalty outside tolerance
         }
 
         // 2. Backtracking penalty (6% free budget)
         val excessBacktrack = (m.backtrackPct - BacktrackAnalyzer.FREE_BUDGET_PCT).coerceAtLeast(0.0)
         score -= excessBacktrack * 2.2
 
-        // 3. Sharp U-turn penalty
-        score -= m.sharpTurnCount * 4.0
+        // 3. Sharp U-turn penalty (strongly penalizes residual hairpins & turnaround tails)
+        score -= m.sharpTurnCount * 6.0
+        if (m.hasTurnaroundUturn) {
+            score -= 12.0
+        }
 
-        // 3b. Loop overlap penalty (strongly prefers truly non-overlapping loops; quadratic above 5%)
+        // 3b. Loop overlap penalty (strongly prefers truly non-overlapping loops over exact length)
         if (m.overlapPct > 0.0) {
             val excessOverlap = (m.overlapPct - 5.0).coerceAtLeast(0.0)
-            score -= m.overlapPct * 0.45 + excessOverlap.pow(1.35) * 0.85
+            score -= m.overlapPct * 0.85 + excessOverlap.pow(1.40) * 1.25
         }
 
         // 4. Surface alignment
