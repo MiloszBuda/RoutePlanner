@@ -8,8 +8,9 @@ services:
     container_name: routeplanner-backend
     environment:
       PORT: "8080"
+      REGION: "${OSM_REGION:-podkarpackie}"
       OSM_PBF_PATH: "/app/data/osm/${OSM_REGION:-podkarpackie}-latest.osm.pbf"
-      GRAPH_CACHE_DIR: "/app/data/graph-cache"
+      GRAPH_CACHE_DIR: "/app/data/graph-cache/${OSM_REGION:-podkarpackie}"
       ELEVATION_CACHE_DIR: "/app/data/elevation"
       JAVA_OPTS: "${BACKEND_JAVA_OPTS:--Xms512m -Xmx2g}"
     volumes:

@@ -80,8 +80,9 @@ On first startup, GraphHopper imports the OSM extract and prepares Landmarks in 
 | Variable | Default | Description |
 | --- | --- | --- |
 | `PORT` | `8080` | HTTP server port |
-| `OSM_PBF_PATH` | `../data/osm/podkarpackie-latest.osm.pbf` | Path to the `.osm.pbf` extract |
-| `GRAPH_CACHE_DIR` | `../data/graph-cache` | GraphHopper graph cache directory |
+| `REGION` | `podkarpackie` | Active OSM region identifier (used for `/api/health` and default paths) |
+| `OSM_PBF_PATH` | `../data/osm/<region>-latest.osm.pbf` | Path to the `.osm.pbf` extract |
+| `GRAPH_CACHE_DIR` | `../data/graph-cache/<region>` | Per-region GraphHopper graph cache directory |
 | `ELEVATION_CACHE_DIR` | `../data/elevation` | Local DEM elevation tile cache directory |
 
 #### API Examples

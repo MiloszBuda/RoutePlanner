@@ -1,0 +1,32 @@
+# Map data and runtime caches (mounted via volume at runtime)
+data/
+
+# Frontend build outputs and host node_modules (must not overwrite container binaries)
+**/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+frontend/.vite/
+
+# Backend Gradle build outputs and caches
+backend/build/
+backend/.gradle/
+.gradle/
+*.hprof
+
+# Git, IDE, logs, and local env files
+.git/
+.gitignore
+.gitattributes
+.idea/
+.vscode/
+*.iml
+*.log
+npm-debug.log*
+.env
+.env.*
+.DS_Store
+Thumbs.db
+
+# Documentation (not needed in container builds)
+docs/
+README.md

@@ -35,8 +35,9 @@ COPY --from=builder /app/dist /app
 RUN mkdir -p /app/data/osm /app/data/graph-cache /app/data/elevation
 
 ENV PORT=8080 \
+    REGION=podkarpackie \
     OSM_PBF_PATH=/app/data/osm/podkarpackie-latest.osm.pbf \
-    GRAPH_CACHE_DIR=/app/data/graph-cache \
+    GRAPH_CACHE_DIR=/app/data/graph-cache/podkarpackie \
     ELEVATION_CACHE_DIR=/app/data/elevation \
     JAVA_OPTS="-Xms512m -Xmx2g"
 
