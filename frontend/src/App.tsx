@@ -419,8 +419,10 @@ export function App() {
     setTarget(start);
   };
 
-  const handleSubmit = () => {
-    void executeRouteQuery();
+  const handleSubmit = (lengthKmOverride?: number) => {
+    void executeRouteQuery(
+      lengthKmOverride !== undefined ? { lengthKm: lengthKmOverride } : undefined,
+    );
   };
 
   const handleShuffleVariants = () => {
@@ -486,6 +488,11 @@ export function App() {
         }
       : null;
 
+    setActivePinMode(null);
+    setHoverPoint(null);
+    setResponse(null);
+    setExecutedMeta(null);
+    setSelectedRouteId(null);
     setMode(nextMode);
     setStart(nextStart);
     setTarget(nextTarget);

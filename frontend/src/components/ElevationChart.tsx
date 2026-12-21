@@ -25,10 +25,10 @@ export function ElevationChart({
   const svgRef = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<HoverRoutePoint | null>(null);
 
-  // Clear stale hover crosshair whenever selected route changes
+  // Clear stale hover crosshair whenever route object changes (including new route batches sharing id "route-1")
   useEffect(() => {
     setHover(null);
-  }, [route.id]);
+  }, [route]);
 
   const profile = useMemo(() => buildProfilePoints(route), [route]);
 

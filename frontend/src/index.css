@@ -45,7 +45,13 @@
 
 /* Keep MapLibre bottom-right scale cleanly above the custom ODbL attribution pill */
 .maplibregl-ctrl-bottom-right {
-  bottom: 26px !important;
+  bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+@media (min-width: 1024px) {
+  .maplibregl-ctrl-bottom-right {
+    bottom: 26px !important;
+  }
 }
 
 .maplibregl-ctrl-group {

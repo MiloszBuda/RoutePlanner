@@ -61,7 +61,7 @@ interface RouteFormProps {
   onElevationPreferenceChange: (pref: ElevationPreference) => void;
   isLoading: boolean;
   hasResults: boolean;
-  onSubmit: () => void;
+  onSubmit: (lengthKmOverride?: number) => void;
   onShuffleVariants: () => void;
   biasCenter?: LatLng;
 }
@@ -113,8 +113,21 @@ export function RouteForm({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [lengthDraft, setLengthDraft] = useState<string>(String(lengthKm));
 
+  const parseDraftNumber = (raw: string): number | null => {
+    const trimmed = raw.trim();
+    if (trimmed === '') return null;
+    const normalized = trimmed.replace(',', '.');
+    if (!/^\d*\.?\d*$/.test(normalized) || normalized === '.') return null;
+    const parsed = Number(normalized);
+    return Number.isFinite(parsed) ? parsed : null;
+  };
+
+  // Sync external prop changes (slider, URL load, history load) without clobbering active decimal edits like "12,"
   useEffect(() => {
-    setLengthDraft(String(lengthKm));
+    setLengthDraft((prev) => {
+      const parsed = parseDraftNumber(prev);
+      return parsed === lengthKm ? prev : String(lengthKm);
+    });
   }, [lengthKm]);
 
   const isLoop = mode === 'LOOP';
@@ -122,31 +135,30 @@ export function RouteForm({
 
   const handleLengthInput = (raw: string) => {
     setLengthDraft(raw);
-    const trimmed = raw.trim();
-    if (trimmed === '') return;
-    const parsed = Number(trimmed.replace(',', '.'));
-    if (Number.isFinite(parsed) && parsed >= MIN_ROUTE_LENGTH_KM && parsed <= MAX_ROUTE_LENGTH_KM) {
+    const parsed = parseDraftNumber(raw);
+    if (parsed !== null && parsed >= MIN_ROUTE_LENGTH_KM && parsed <= MAX_ROUTE_LENGTH_KM) {
       onLengthKmChange(parsed);
     }
   };
 
-  const handleLengthBlur = () => {
-    const trimmed = lengthDraft.trim();
-    const parsed = Number(trimmed.replace(',', '.'));
-    if (trimmed === '' || !Number.isFinite(parsed)) {
+  const commitLengthDraft = (): number => {
+    const parsed = parseDraftNumber(lengthDraft);
+    if (parsed === null) {
       setLengthDraft(String(lengthKm));
-      return;
+      return lengthKm;
     }
     const clamped = Math.max(MIN_ROUTE_LENGTH_KM, Math.min(MAX_ROUTE_LENGTH_KM, parsed));
     onLengthKmChange(clamped);
     setLengthDraft(String(clamped));
+    return clamped;
   };
 
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (canSubmit) onSubmit();
+        const committedLength = commitLengthDraft();
+        if (canSubmit) onSubmit(committedLength);
       }}
       className="space-y-4"
     >
@@ -281,13 +293,12 @@ export function RouteForm({
             <div className="relative flex items-center">
               <input
                 id="route-length-input"
-                type="number"
-                min={MIN_ROUTE_LENGTH_KM}
-                max={MAX_ROUTE_LENGTH_KM}
-                step="any"
+                type="text"
+                inputMode="decimal"
+                aria-label="Docelowy dystans w kilometrach"
                 value={lengthDraft}
                 onChange={(e) => handleLengthInput(e.target.value)}
-                onBlur={handleLengthBlur}
+                onBlur={commitLengthDraft}
                 className="w-20 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 pr-7 text-right text-sm font-bold text-slate-900 tabular-nums focus:border-emerald-500 focus:bg-white focus:outline-none"
               />
               <span className="pointer-events-none absolute right-2 text-xs font-medium text-slate-500">

@@ -39,9 +39,18 @@ export function LocationInput({
 
   const containerRef = useRef<HTMLDivElement>(null);
   const skipNextFetchRef = useRef(false);
+  const queryRef = useRef(query);
+  queryRef.current = query;
   const lastEmittedValueRef = useRef<LocationPoint | null>(value);
   const biasCenterRef = useRef<LatLng | undefined>(biasCenter);
   biasCenterRef.current = biasCenter;
+
+  const setQuerySkippingFetch = (nextLabel: string) => {
+    if (nextLabel !== queryRef.current) {
+      skipNextFetchRef.current = true;
+      setQuery(nextLabel);
+    }
+  };
 
   // Sync external changes (map click, swap, URL load, history load) without clobbering user edits
   useEffect(() => {
@@ -50,8 +59,7 @@ export function LocationInput({
     }
     lastEmittedValueRef.current = value;
     const nextLabel = value?.label ?? '';
-    skipNextFetchRef.current = true;
-    setQuery(nextLabel);
+    setQuerySkippingFetch(nextLabel);
     setSuggestions([]);
     setIsOpen(false);
     setGeoError(null);
@@ -114,9 +122,8 @@ export function LocationInput({
   };
 
   const handleSelectSuggestion = (item: GeocodeResult) => {
-    skipNextFetchRef.current = true;
     const displayLabel = item.label || item.name;
-    setQuery(displayLabel);
+    setQuerySkippingFetch(displayLabel);
     setSuggestions([]);
     setIsOpen(false);
     setGeoError(null);
@@ -138,9 +145,8 @@ export function LocationInput({
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const { latitude, longitude } = pos.coords;
-        skipNextFetchRef.current = true;
         const gpsLabel = `Moja lokalizacja (${formatCoords(latitude, longitude)})`;
-        setQuery(gpsLabel);
+        setQuerySkippingFetch(gpsLabel);
         setSuggestions([]);
         setIsOpen(false);
         setIsLocating(false);
@@ -257,8 +263,7 @@ export function LocationInput({
             <button
               type="button"
               onClick={() => {
-                skipNextFetchRef.current = true;
-                setQuery('');
+                setQuerySkippingFetch('');
                 setSuggestions([]);
                 setIsOpen(false);
                 setGeoError(null);

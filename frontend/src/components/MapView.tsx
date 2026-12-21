@@ -116,7 +116,7 @@ export function MapView({
   const lastFittedRouteKeyRef = useRef<string>('');
 
   const [legendOpen, setLegendOpen] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 640 : true,
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
   );
   const [locatingUser, setLocatingUser] = useState(false);
   const [gpsToast, setGpsToast] = useState<string | null>(null);
@@ -799,9 +799,9 @@ export function MapView({
         </div>
       )}
 
-      {/* Compact Surface Legend overlay (works on mobile & desktop, positioned clear of bottom sheet) */}
+      {/* Compact Surface Legend overlay (aligned with lg: desktop sidebar breakpoint) */}
       {legendOpen && (
-        <div className="pointer-events-auto absolute top-32 right-12 z-10 rounded-xl border border-slate-200/90 bg-white/95 px-3 py-2.5 shadow-lg backdrop-blur-xs sm:top-auto sm:right-2.5 sm:bottom-16">
+        <div className="pointer-events-auto absolute top-32 right-12 z-10 rounded-xl border border-slate-200/90 bg-white/95 px-3 py-2.5 shadow-lg backdrop-blur-xs lg:top-auto lg:right-2.5 lg:bottom-16">
           <div className="mb-1.5 text-[10px] font-bold tracking-wider text-slate-500 uppercase">
             Nawierzchnia na mapie
           </div>
@@ -829,8 +829,8 @@ export function MapView({
         </div>
       )}
 
-      {/* Guaranteed visible OpenStreetMap (ODbL) attribution pill */}
-      <div className="pointer-events-auto absolute right-2.5 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-10 rounded-md bg-white/90 px-2 py-0.5 text-[10px] text-slate-600 shadow-xs backdrop-blur-xs">
+      {/* Guaranteed visible OpenStreetMap (ODbL) attribution pill (lifted above collapsed 68px sheet on <1024px) */}
+      <div className="pointer-events-auto absolute right-2.5 bottom-[calc(68px+max(0.5rem,env(safe-area-inset-bottom)))] z-10 rounded-md bg-white/90 px-2 py-0.5 text-[10px] text-slate-600 shadow-xs backdrop-blur-xs lg:bottom-2">
         Dane mapy:{' '}
         <a
           href="https://www.openstreetmap.org/copyright"
