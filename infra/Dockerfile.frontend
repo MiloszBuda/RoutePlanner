@@ -1,0 +1,26 @@
+# Build context: repository root (.)
+# Example: docker build -f infra/Dockerfile.frontend -t routeplanner-frontend .
+
+FROM node:24-alpine AS builder
+
+WORKDIR /app
+
+COPY frontend/package*.json ./
+RUN if [ -f package-lock.json ]; then \
+      npm ci; \
+    else \
+      npm install; \
+    fi
+
+COPY frontend/ ./
+RUN npm run build
+
+FROM caddy:2-alpine AS runtime
+
+COPY infra/Caddyfile /etc/caddy/Caddyfile
+COPY --from=builder /app/dist /srv
+
+ENV SITE_ADDRESS=:80 \
+    BACKEND_UPSTREAM=backend:8080
+
+EXPOSE 80 443

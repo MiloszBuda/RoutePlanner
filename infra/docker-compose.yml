@@ -1,0 +1,47 @@
+name: routeplanner
+
+services:
+  backend:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.backend
+    container_name: routeplanner-backend
+    environment:
+      PORT: "8080"
+      OSM_PBF_PATH: "/app/data/osm/${OSM_REGION:-podkarpackie}-latest.osm.pbf"
+      GRAPH_CACHE_DIR: "/app/data/graph-cache"
+      ELEVATION_CACHE_DIR: "/app/data/elevation"
+      JAVA_OPTS: "${BACKEND_JAVA_OPTS:--Xms512m -Xmx2g}"
+    volumes:
+      - ../data:/app/data
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/api/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 90s
+      retries: 5
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.frontend
+    container_name: routeplanner-frontend
+    environment:
+      SITE_ADDRESS: "${SITE_ADDRESS:-:80}"
+      BACKEND_UPSTREAM: "backend:8080"
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,50 @@
+# Build context: repository root (.)
+# Example: docker build -f infra/Dockerfile.backend -t routeplanner-backend .
+
+FROM gradle:9.2.0-jdk21 AS builder
+
+WORKDIR /workspace/backend
+
+# Copy backend project files
+COPY backend/ ./
+
+# Build installDist distribution (includes launcher script and all runtime JARs)
+RUN if [ -f ./gradlew ]; then \
+      chmod +x ./gradlew && ./gradlew --no-daemon installDist -x test; \
+    else \
+      gradle --no-daemon installDist -x test; \
+    fi
+
+# Normalize distribution directory name and drop Windows .bat launcher
+RUN mkdir -p /app/dist \
+    && cp -R /workspace/backend/build/install/*/* /app/dist/ \
+    && rm -f /app/dist/bin/*.bat \
+    && chmod +x /app/dist/bin/*
+
+FROM eclipse-temurin:21-jre AS runtime
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY --from=builder /app/dist /app
+
+# Create mount point for OSM PBF, GraphHopper cache, and DEM elevation cache
+RUN mkdir -p /app/data/osm /app/data/graph-cache /app/data/elevation
+
+ENV PORT=8080 \
+    OSM_PBF_PATH=/app/data/osm/podkarpackie-latest.osm.pbf \
+    GRAPH_CACHE_DIR=/app/data/graph-cache \
+    ELEVATION_CACHE_DIR=/app/data/elevation \
+    JAVA_OPTS="-Xms512m -Xmx2g"
+
+EXPOSE 8080
+
+VOLUME ["/app/data"]
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=90s --retries=5 \
+    CMD curl -fsS "http://localhost:${PORT}/api/health" || exit 1
+
+ENTRYPOINT ["/app/bin/routeplanner-backend"]

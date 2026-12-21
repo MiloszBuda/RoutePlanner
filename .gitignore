@@ -1,0 +1,33 @@
+# Dane mapowe i cache (OSM PBF, GraphHopper graph-cache, DEM)
+data/
+
+# Backend (Gradle / Kotlin / Java)
+backend/build/
+backend/.gradle/
+.gradle/
+*.hprof
+
+# Frontend (Node / Vite)
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+frontend/.vite/
+
+# IDE i edytory
+.idea/
+.vscode/
+*.iml
+*.swp
+*.swo
+*~
+
+# Logi i pliki środowiskowe
+*.log
+npm-debug.log*
+.env
+.env.local
+.env.*.local
+
+# Systemowe
+.DS_Store
+Thumbs.db
