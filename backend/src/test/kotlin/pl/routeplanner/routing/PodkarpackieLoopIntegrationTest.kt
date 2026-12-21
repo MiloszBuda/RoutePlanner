@@ -25,6 +25,7 @@ class PodkarpackieLoopIntegrationTest {
     private val boguchwala = LatLng(49.9838, 21.9394)
     private val lancut = LatLng(50.0686, 22.2294)
     private val budyGlogowskie = LatLng(50.12805, 21.85614)
+    private val bystrzycaRedziny = LatLng(50.032, 21.695)
 
     @BeforeAll
     fun setup() {
@@ -74,7 +75,12 @@ class PodkarpackieLoopIntegrationTest {
             val best = resp.routes.first()
             assertTrue(best.withinTolerance, "$activity best=${best.distanceKm}km out of ±10% of 25km")
             assertTrue(best.overlapPct < 20.0, "$activity expected low overlap, got ${best.overlapPct}%")
-            assertNotNull(best.turnaroundPoint)
+            val tp = requireNotNull(best.turnaroundPoint)
+            // VIA_TARGET must preserve explicit user destination (never snipped away!)
+            assertTrue(
+                GeoMath.haversineMeters(tp, tyczyn) < 250.0,
+                "VIA_TARGET turnaroundPoint $tp drifted too far from explicit target $tyczyn"
+            )
             for (r in resp.routes) {
                 assertLoopInvariants(r)
             }
@@ -291,6 +297,121 @@ class PodkarpackieLoopIntegrationTest {
                 assertTrue(r.warnings.any { it.code == WarningCodes.OUT_OF_TOLERANCE })
             }
         }
+    }
+
+    @Test
+    fun `Bystrzyca Redziny FREE_LOOP and DIRECTION_ONLY peel turnaround tails cleanly`() {
+        val gen = requireNotNull(loopGenerator)
+
+        val freeReq = RouteRequest(
+            start = bystrzycaRedziny,
+            target = null,
+            mode = RouteMode.LOOP,
+            lengthKm = 16.0,
+            tolerancePct = 10,
+            activity = ActivityType.GRAVEL,
+            avoidBusyRoads = true,
+            seed = 42L
+        )
+        for (seed in listOf(42L, 202L)) {
+            val freeResp = gen.generate(freeReq.copy(seed = seed))
+            println(
+                "FREE_LOOP Bystrzyca/Redziny 16km GRAVEL seed=$seed: ${freeResp.routes.size} routes in ${freeResp.computeTimeMs}ms, " +
+                    "km=${freeResp.routes.map { it.distanceKm }}, overlap=${freeResp.routes.map { it.overlapPct }}%"
+            )
+            assertTrue(freeResp.routes.isNotEmpty())
+            for (r in freeResp.routes) {
+                assertLoopInvariants(r)
+                assertNoTurnaroundTailAtSeam(r)
+            }
+        }
+
+        // Regression for Budy Glogowskie WALK 9km seed=606 (<5m tip stub)
+        val budyResp = gen.generate(
+            RouteRequest(
+                start = budyGlogowskie,
+                target = null,
+                mode = RouteMode.LOOP,
+                lengthKm = 9.0,
+                tolerancePct = 10,
+                activity = ActivityType.WALK,
+                avoidBusyRoads = true,
+                seed = 606L
+            )
+        )
+        println(
+            "FREE_LOOP Budy Glogowskie 9km WALK seed=606: ${budyResp.routes.size} routes in ${budyResp.computeTimeMs}ms, " +
+                "km=${budyResp.routes.map { it.distanceKm }}, overlap=${budyResp.routes.map { it.overlapPct }}%"
+        )
+        assertTrue(budyResp.routes.isNotEmpty())
+        for (r in budyResp.routes) {
+            assertLoopInvariants(r)
+            assertNoTurnaroundTailAtSeam(r)
+        }
+
+        val dirReq = RouteRequest(
+            start = bystrzycaRedziny,
+            target = rzeszowRynek,
+            mode = RouteMode.LOOP,
+            lengthKm = 14.0,
+            tolerancePct = 10,
+            activity = ActivityType.ROAD,
+            avoidBusyRoads = true,
+            seed = 99L
+        )
+        val dirResp = gen.generate(dirReq)
+        println(
+            "DIRECTION_ONLY Bystrzyca/Redziny->Rzeszow 14km ROAD: ${dirResp.routes.size} routes in ${dirResp.computeTimeMs}ms, " +
+                "km=${dirResp.routes.map { it.distanceKm }}, overlap=${dirResp.routes.map { it.overlapPct }}%"
+        )
+        assertEquals(EffectiveLoopMode.DIRECTION_ONLY, dirResp.effectiveLoopMode)
+        assertTrue(dirResp.routes.isNotEmpty())
+        for (r in dirResp.routes) {
+            assertLoopInvariants(r)
+            assertNoTurnaroundTailAtSeam(r)
+        }
+    }
+
+    /**
+     * Checks that a synthetic loop (`FREE_LOOP` / `DIRECTION_ONLY`) does not exhibit a dead-end
+     * out-and-back U-turn tail right around `turnaroundPoint`: walking 120 m backwards and 120 m
+     * forwards from the turnaround vertex must diverge rather than retracing the same road.
+     */
+    private fun assertNoTurnaroundTailAtSeam(route: RouteVariant) {
+        val tp = requireNotNull(route.turnaroundPoint)
+        val coords = route.geometry.coordinates
+        // Locate vertex closest to turnaroundPoint (excluding first/last 10% near Start)
+        val startIdx = (coords.size / 10).coerceAtLeast(1)
+        val endIdx = (coords.size * 9 / 10).coerceAtMost(coords.lastIndex - 1)
+        var bestIdx = startIdx
+        var bestDist = Double.MAX_VALUE
+        for (i in startIdx..endIdx) {
+            val d = GeoMath.haversineMeters(coords[i][1], coords[i][0], tp.lat, tp.lng)
+            if (d < bestDist) {
+                bestDist = d
+                bestIdx = i
+            }
+        }
+        assertTrue(bestDist < 15.0, "Turnaround point $tp should lie directly on route polyline (dist=${bestDist}m)")
+
+        val before120 = walkAlongCoords(coords, bestIdx, -1, 120.0)
+        val after120 = walkAlongCoords(coords, bestIdx, +1, 120.0)
+        val separationM = GeoMath.haversineMeters(before120.lat, before120.lng, after120.lat, after120.lng)
+        assertTrue(
+            separationM > 25.0,
+            "Route ${route.id} still has an out-and-back tail at turnaround $tp: 120m before & after are only ${"%.1f".format(separationM)}m apart!"
+        )
+    }
+
+    private fun walkAlongCoords(coords: List<List<Double>>, fromIdx: Int, step: Int, targetM: Double): LatLng {
+        var acc = 0.0
+        var idx = fromIdx
+        while (idx + step in coords.indices && acc < targetM) {
+            val next = idx + step
+            acc += GeoMath.haversineMeters(coords[idx][1], coords[idx][0], coords[next][1], coords[next][0])
+            idx = next
+        }
+        return LatLng(coords[idx][1], coords[idx][0])
     }
 
     private fun assertLoopInvariants(route: RouteVariant) {

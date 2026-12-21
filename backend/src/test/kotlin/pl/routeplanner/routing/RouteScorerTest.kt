@@ -72,4 +72,62 @@ class RouteScorerTest {
 
         assertEquals(listOf("A", "B", "C"), top3.map { it.id })
     }
+
+    @Test
+    fun `clean loop with 6 percent length error outscores overlapping or turnaround-U-turn loop with 1 percent error`() {
+        val loopReq = baseRequest.copy(
+            target = null,
+            mode = RouteMode.LOOP,
+            lengthKm = 20.0,
+            tolerancePct = 10,
+            surfaceMode = SurfaceMode.PREFER
+        )
+        val breakdown = SurfaceBreakdown(95.0, 5.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+
+        val cleanSlightlyOff = CandidateMetrics(
+            distanceKm = 21.2,
+            distanceErrorPct = 6.0,
+            withinTolerance = true,
+            backtrackPct = 2.0,
+            sharpTurnCount = 0,
+            elevationGainM = 120,
+            elevationLossM = 120,
+            surfaceBreakdown = breakdown,
+            busyRoadPct = 0.0,
+            edgeIds = setOf(1, 2, 3),
+            overlapPct = 1.0,
+            hasTurnaroundUturn = false
+        )
+        val exactWithTailUturn = CandidateMetrics(
+            distanceKm = 20.2,
+            distanceErrorPct = 1.0,
+            withinTolerance = true,
+            backtrackPct = 2.0,
+            sharpTurnCount = 0,
+            elevationGainM = 120,
+            elevationLossM = 120,
+            surfaceBreakdown = breakdown,
+            busyRoadPct = 0.0,
+            edgeIds = setOf(4, 5, 6),
+            overlapPct = 1.0,
+            hasTurnaroundUturn = true
+        )
+        val exactWithOverlap = CandidateMetrics(
+            distanceKm = 20.2,
+            distanceErrorPct = 1.0,
+            withinTolerance = true,
+            backtrackPct = 2.0,
+            sharpTurnCount = 0,
+            elevationGainM = 120,
+            elevationLossM = 120,
+            surfaceBreakdown = breakdown,
+            busyRoadPct = 0.0,
+            edgeIds = setOf(7, 8, 9),
+            overlapPct = 12.0,
+            hasTurnaroundUturn = false
+        )
+
+        assertTrue(RouteScorer.score(loopReq, cleanSlightlyOff) > RouteScorer.score(loopReq, exactWithTailUturn))
+        assertTrue(RouteScorer.score(loopReq, cleanSlightlyOff) > RouteScorer.score(loopReq, exactWithOverlap))
+    }
 }
