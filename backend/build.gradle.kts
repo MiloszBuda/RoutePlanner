@@ -36,6 +36,7 @@ dependencies {
 
 application {
     mainClass.set("pl.routeplanner.MainKt")
+    applicationDefaultJvmArgs = listOf("-Xms1g", "-Xmx6g")
 }
 
 tasks.withType<JavaCompile> {

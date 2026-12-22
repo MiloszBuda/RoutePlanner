@@ -36,7 +36,7 @@ class PodkarpackieIntegrationTest {
 
     @BeforeAll
     fun setup() {
-        val config = AppConfig.fromEnv()
+        val config = AppConfig.forRegion("podkarpackie")
         assumeTrue(
             Files.exists(config.osmPbfPath),
             "Skipping Podkarpackie integration test: ${config.osmPbfPath} does not exist"

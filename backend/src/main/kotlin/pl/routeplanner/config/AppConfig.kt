@@ -11,34 +11,39 @@ data class AppConfig(
     val elevationCacheDir: Path,
     val enableElevation: Boolean,
     val photonBaseUrl: String,
-    val corsAllowedOrigins: List<String> = listOf("*")
+    val corsAllowedOrigins: List<String> = listOf("*"),
+    val dataAccess: String = DEFAULT_DATA_ACCESS,
+    val lmPrepThreads: Int = defaultLmPrepThreads()
 ) {
     companion object {
-        fun fromEnv(): AppConfig {
-            val port = System.getenv("PORT")?.toIntOrNull() ?: 8080
-            val region = System.getenv("REGION")?.ifBlank { null } ?: "podkarpackie"
+        const val DEFAULT_REGION = "poland"
+        const val DEFAULT_DATA_ACCESS = "MMAP"
+
+        private val supportedDataAccessTypes = setOf("MMAP", "MMAP_RO", "RAM_STORE", "RAM")
+
+        fun fromEnv(env: Map<String, String> = System.getenv()): AppConfig {
+            val port = env["PORT"]?.toIntOrNull() ?: 8080
+            val region = env["REGION"]?.trim()?.lowercase()?.ifBlank { null } ?: DEFAULT_REGION
             val osmPbfPath = resolvePath(
-                envVar = "OSM_PBF_PATH",
-                candidates = listOf(
-                    "../data/osm/${region}-latest.osm.pbf",
-                    "data/osm/${region}-latest.osm.pbf",
-                    "/app/data/osm/${region}-latest.osm.pbf"
-                ),
+                explicitPath = env["OSM_PBF_PATH"],
+                candidates = defaultOsmCandidates(region),
                 defaultFallback = "../data/osm/${region}-latest.osm.pbf"
             )
             val dataBaseDir = osmPbfPath.parent?.parent ?: Path.of("../data").toAbsolutePath().normalize()
-            val graphCacheDir = System.getenv("GRAPH_CACHE_DIR")?.ifBlank { null }
+            val graphCacheDir = env["GRAPH_CACHE_DIR"]?.ifBlank { null }
                 ?.let { Path.of(it).toAbsolutePath().normalize() }
                 ?: dataBaseDir.resolve("graph-cache").resolve(region).toAbsolutePath().normalize()
-            val elevationCacheDir = System.getenv("ELEVATION_CACHE_DIR")?.ifBlank { null }
+            val elevationCacheDir = env["ELEVATION_CACHE_DIR"]?.ifBlank { null }
                 ?.let { Path.of(it).toAbsolutePath().normalize() }
                 ?: dataBaseDir.resolve("elevation").toAbsolutePath().normalize()
-            val enableElevation = System.getenv("ENABLE_ELEVATION")?.lowercase()?.let {
+            val enableElevation = env["ENABLE_ELEVATION"]?.lowercase()?.let {
                 it != "false" && it != "0"
             } ?: true
-            val photonBaseUrl = System.getenv("PHOTON_BASE_URL")?.ifBlank { null }
+            val photonBaseUrl = env["PHOTON_BASE_URL"]?.ifBlank { null }
                 ?: "https://photon.komoot.io/api"
-            val corsAllowedOrigins = parseCorsAllowedOrigins(System.getenv("CORS_ALLOWED_ORIGINS"))
+            val corsAllowedOrigins = parseCorsAllowedOrigins(env["CORS_ALLOWED_ORIGINS"])
+            val dataAccess = parseDataAccess(env["DATA_ACCESS"])
+            val lmPrepThreads = parseLmPrepThreads(env["LM_PREP_THREADS"])
 
             return AppConfig(
                 port = port,
@@ -48,7 +53,39 @@ data class AppConfig(
                 elevationCacheDir = elevationCacheDir,
                 enableElevation = enableElevation,
                 photonBaseUrl = photonBaseUrl,
-                corsAllowedOrigins = corsAllowedOrigins
+                corsAllowedOrigins = corsAllowedOrigins,
+                dataAccess = dataAccess,
+                lmPrepThreads = lmPrepThreads
+            )
+        }
+
+        /**
+         * Creates a config explicitly pinned to [region] (e.g. `"podkarpackie"` for fast
+         * regional integration tests regardless of default `REGION=poland`).
+         */
+        fun forRegion(
+            region: String,
+            dataAccess: String = DEFAULT_DATA_ACCESS,
+            enableElevation: Boolean = true
+        ): AppConfig {
+            val normalizedRegion = region.trim().lowercase()
+            val osmPbfPath = resolvePath(
+                explicitPath = null,
+                candidates = defaultOsmCandidates(normalizedRegion),
+                defaultFallback = "../data/osm/${normalizedRegion}-latest.osm.pbf"
+            )
+            val dataBaseDir = osmPbfPath.parent?.parent ?: Path.of("../data").toAbsolutePath().normalize()
+            return AppConfig(
+                port = 8080,
+                region = normalizedRegion,
+                osmPbfPath = osmPbfPath,
+                graphCacheDir = dataBaseDir.resolve("graph-cache").resolve(normalizedRegion).toAbsolutePath().normalize(),
+                elevationCacheDir = dataBaseDir.resolve("elevation").toAbsolutePath().normalize(),
+                enableElevation = enableElevation,
+                photonBaseUrl = "https://photon.komoot.io/api",
+                corsAllowedOrigins = listOf("*"),
+                dataAccess = parseDataAccess(dataAccess),
+                lmPrepThreads = defaultLmPrepThreads()
             )
         }
 
@@ -64,10 +101,40 @@ data class AppConfig(
             return parsed
         }
 
-        private fun resolvePath(envVar: String, candidates: List<String>, defaultFallback: String): Path {
-            val fromEnv = System.getenv(envVar)?.ifBlank { null }
-            if (fromEnv != null) {
-                return Path.of(fromEnv).toAbsolutePath().normalize()
+        fun parseDataAccess(raw: String?): String {
+            val normalized = raw?.trim()?.uppercase()?.ifBlank { null } ?: return DEFAULT_DATA_ACCESS
+            return if (normalized in supportedDataAccessTypes) normalized else DEFAULT_DATA_ACCESS
+        }
+
+        fun defaultLmPrepThreads(availableProcessors: Int = Runtime.getRuntime().availableProcessors()): Int =
+            minOf(4, availableProcessors.coerceAtLeast(1))
+
+        fun parseLmPrepThreads(
+            raw: String?,
+            availableProcessors: Int = Runtime.getRuntime().availableProcessors()
+        ): Int {
+            val maxCores = availableProcessors.coerceAtLeast(1)
+            val parsed = raw?.trim()?.toIntOrNull()
+            return if (parsed == null || parsed <= 0) {
+                defaultLmPrepThreads(maxCores)
+            } else {
+                parsed.coerceIn(1, maxCores)
+            }
+        }
+
+        private fun defaultOsmCandidates(region: String): List<String> = listOf(
+            "../data/osm/${region}-latest.osm.pbf",
+            "data/osm/${region}-latest.osm.pbf",
+            "/app/data/osm/${region}-latest.osm.pbf"
+        )
+
+        private fun resolvePath(
+            explicitPath: String?,
+            candidates: List<String>,
+            defaultFallback: String
+        ): Path {
+            if (!explicitPath.isNullOrBlank()) {
+                return Path.of(explicitPath).toAbsolutePath().normalize()
             }
             for (candidate in candidates) {
                 val p = Path.of(candidate).toAbsolutePath().normalize()

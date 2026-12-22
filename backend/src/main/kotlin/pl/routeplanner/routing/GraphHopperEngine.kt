@@ -66,13 +66,23 @@ class GraphHopperEngine(
         val tryElevation = config.enableElevation
         if (tryElevation) {
             try {
-                logger.info("Initializing GraphHopper with SRTM elevation enabled (cache={})...", config.elevationCacheDir)
+                val freshImport = !Files.exists(config.graphCacheDir.resolve("nodes"))
+                logger.info(
+                    "Initializing GraphHopper (region={}, dataAccess={}, lmPrepThreads={}, freshImport={}, elevationCache={})...",
+                    config.region, config.dataAccess, config.lmPrepThreads, freshImport, config.elevationCacheDir
+                )
+                if (freshImport) {
+                    logger.info(
+                        "No cached graph found at {} — importing {} (with SRTM 3D elevation & LM preparation; nationwide Poland import may take several minutes)...",
+                        config.graphCacheDir, config.osmPbfPath.fileName
+                    )
+                }
                 val gh = initGraphHopper(withElevation = true, cacheDir = config.graphCacheDir)
                 hopper = gh
                 elevationEnabled = gh.hasElevation()
                 logger.info(
-                    "GraphHopper ready! region={}, elevationEnabled={}, bbox={}",
-                    config.region, elevationEnabled, getBBox()
+                    "GraphHopper ready! region={}, dataAccess={}, elevationEnabled={}, bbox={}",
+                    config.region, config.dataAccess, elevationEnabled, getBBox()
                 )
                 return
             } catch (ex: Exception) {
@@ -86,11 +96,17 @@ class GraphHopperEngine(
         // Fallback without elevation (uses separate cache subfolder so 2D/3D caches never conflict)
         val noEleCacheDir = config.graphCacheDir.resolveSibling("${config.graphCacheDir.fileName}-noele")
         Files.createDirectories(noEleCacheDir)
-        logger.info("Initializing GraphHopper without elevation (cache={})...", noEleCacheDir)
+        logger.info(
+            "Initializing GraphHopper without elevation (region={}, dataAccess={}, cache={})...",
+            config.region, config.dataAccess, noEleCacheDir
+        )
         val gh = initGraphHopper(withElevation = false, cacheDir = noEleCacheDir)
         hopper = gh
         elevationEnabled = false
-        logger.info("GraphHopper ready (no elevation)! region={}, bbox={}", config.region, getBBox())
+        logger.info(
+            "GraphHopper ready (no elevation)! region={}, dataAccess={}, bbox={}",
+            config.region, config.dataAccess, getBBox()
+        )
     }
 
     private fun initGraphHopper(withElevation: Boolean, cacheDir: Path): GraphHopper {
@@ -140,18 +156,19 @@ class GraphHopperEngine(
         val ghConfig = GraphHopperConfig()
         ghConfig.putObject("datareader.file", config.osmPbfPath.toString())
         ghConfig.putObject("graph.location", cacheDir.toString())
+        ghConfig.putObject("graph.dataaccess.default_type", config.dataAccess)
         ghConfig.putObject("import.osm.ignored_highways", "motorway")
         ghConfig.putObject("graph.encoded_values", baseEncodedValues.joinToString(","))
         ghConfig.putObject("prepare.min_network_size", 200)
-        // Enable Landmarks with reasonable thread count & active landmarks for fast flex queries
-        ghConfig.putObject("prepare.lm.threads", Runtime.getRuntime().availableProcessors().coerceIn(2, 4))
+        // Enable Landmarks with bounded thread count to prevent peak RAM spikes during nationwide Poland import
+        ghConfig.putObject("prepare.lm.threads", config.lmPrepThreads)
         ghConfig.putObject("routing.lm.active_landmarks", 8)
         ghConfig.putObject("routing.max_visited_nodes", 2_000_000)
 
         if (withElevation) {
             ghConfig.putObject("graph.elevation.provider", "srtm")
             ghConfig.putObject("graph.elevation.cache_dir", config.elevationCacheDir.toString())
-            ghConfig.putObject("graph.elevation.dataaccess", "RAM_STORE")
+            ghConfig.putObject("graph.elevation.dataaccess", config.dataAccess)
             ghConfig.putObject("graph.elevation.calc_mean", true)
         } else {
             ghConfig.putObject("graph.elevation.provider", "noop")

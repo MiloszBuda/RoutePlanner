@@ -76,8 +76,13 @@ fun main() {
     val logger = LoggerFactory.getLogger("RoutePlanner")
     val config = AppConfig.fromEnv()
     logger.info(
-        "Starting RoutePlanner backend on port {} (region={}, osm={}, cors={})",
-        config.port, config.region, config.osmPbfPath, config.corsAllowedOrigins.joinToString(",")
+        "Starting RoutePlanner backend on port {} (region={}, dataAccess={}, lmPrepThreads={}, osm={}, cors={})",
+        config.port,
+        config.region,
+        config.dataAccess,
+        config.lmPrepThreads,
+        config.osmPbfPath,
+        config.corsAllowedOrigins.joinToString(",")
     )
 
     val engine = GraphHopperEngine(config)
