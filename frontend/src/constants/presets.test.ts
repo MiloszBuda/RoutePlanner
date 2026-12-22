@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ACTIVITY_LIST,
   ACTIVITY_PRESETS,
+  formatRegionLabel,
   getDefaultSurfacesForActivity,
   SURFACE_CATEGORY_ORDER,
   SURFACE_META,
@@ -38,5 +39,16 @@ describe('activity and surface presets', () => {
       expect(SURFACE_META[cat].color).toMatch(/^#[0-9a-f]{6}$/i);
     }
     expect(SURFACE_META.UNKNOWN.dashed).toBe(true);
+  });
+
+  it('formats Polish region labels nicely including poland -> Polska', () => {
+    expect(formatRegionLabel('poland')).toBe('Polska');
+    expect(formatRegionLabel('POLAND')).toBe('Polska');
+    expect(formatRegionLabel('podkarpackie')).toBe('Podkarpackie');
+    expect(formatRegionLabel('malopolskie')).toBe('Małopolskie');
+    expect(formatRegionLabel('slaskie')).toBe('Śląskie');
+    expect(formatRegionLabel('custom')).toBe('Custom');
+    expect(formatRegionLabel('')).toBeNull();
+    expect(formatRegionLabel(undefined)).toBeNull();
   });
 });

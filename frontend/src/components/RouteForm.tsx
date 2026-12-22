@@ -203,7 +203,7 @@ export function RouteForm({
           label={isLoop ? 'Start / Meta' : 'Start'}
           badgeText="A"
           badgeColorClass="bg-gradient-to-b from-sky-200 via-blue-500 to-blue-900 text-white"
-          placeholder="Wpisz miejsce lub kliknij mapę..."
+          placeholder="np. Kraków, Warszawa, Gdańsk..."
           value={start}
           onChange={onStartChange}
           isActivePin={activePinMode === 'start'}
@@ -236,8 +236,8 @@ export function RouteForm({
             badgeColorClass="bg-gradient-to-b from-white via-slate-200 to-indigo-400 text-[#0b2266]"
             placeholder={
               isLoop
-                ? 'Opcjonalnie: wpisz cel lub kierunek pętli...'
-                : 'Wpisz miejsce docelowe...'
+                ? 'Opcjonalnie: np. Wieliczka, Sopot, Tyczyn...'
+                : 'Wpisz miasto, ulicę lub miejsce...'
             }
             value={target}
             onChange={onTargetChange}

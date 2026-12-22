@@ -6,10 +6,39 @@ import type {
   SurfacePreferences,
 } from '../types/api';
 
-export const DEFAULT_MAP_CENTER: [number, number] = [22.0047, 50.0375]; // Rzeszów / Podkarpackie
-export const DEFAULT_MAP_ZOOM = 11;
+export const DEFAULT_MAP_CENTER: [number, number] = [19.145, 51.919]; // Polska
+export const DEFAULT_MAP_ZOOM = 5.8;
 export const MIN_ROUTE_LENGTH_KM = 1;
 export const MAX_ROUTE_LENGTH_KM = 400;
+
+const REGION_LABELS_PL: Record<string, string> = {
+  poland: 'Polska',
+  podkarpackie: 'Podkarpackie',
+  dolnoslaskie: 'Dolnośląskie',
+  'kujawsko-pomorskie': 'Kujawsko-pomorskie',
+  lubelskie: 'Lubelskie',
+  lubuskie: 'Lubuskie',
+  lodzkie: 'Łódzkie',
+  malopolskie: 'Małopolskie',
+  mazowieckie: 'Mazowieckie',
+  opolskie: 'Opolskie',
+  podlaskie: 'Podlaskie',
+  pomorskie: 'Pomorskie',
+  slaskie: 'Śląskie',
+  swietokrzyskie: 'Świętokrzyskie',
+  'warminsko-mazurskie': 'Warmińsko-mazurskie',
+  wielkopolskie: 'Wielkopolskie',
+  zachodniopomorskie: 'Zachodniopomorskie',
+};
+
+export function formatRegionLabel(region?: string | null): string | null {
+  if (!region) return null;
+  const trimmed = region.trim();
+  if (!trimmed) return null;
+  const key = trimmed.toLowerCase();
+  if (REGION_LABELS_PL[key]) return REGION_LABELS_PL[key];
+  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+}
 
 export interface ActivityPreset {
   id: ActivityType;

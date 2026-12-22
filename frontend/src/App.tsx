@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import {
   ACTIVITY_PRESETS,
-  DEFAULT_MAP_CENTER,
+  formatRegionLabel,
   getDefaultSurfacesForActivity,
 } from './constants/presets';
 import { ElevationChart } from './components/ElevationChart';
@@ -120,16 +120,24 @@ export function App() {
     return () => controller.abort();
   }, []);
 
-  const biasCenter: LatLng = useMemo(() => {
+  const biasCenter: LatLng | undefined = useMemo(() => {
     if (start) return { lat: start.lat, lng: start.lng };
-    if (health?.bbox) {
-      return {
-        lat: (health.bbox.minLat + health.bbox.maxLat) / 2,
-        lng: (health.bbox.minLng + health.bbox.maxLng) / 2,
-      };
+    // For full Poland (or before health loads), let backend Photon bbox cover all of Poland without local bias
+    if (!health?.bbox || health.region?.trim().toLowerCase() === 'poland') {
+      return undefined;
     }
-    return { lat: DEFAULT_MAP_CENTER[1], lng: DEFAULT_MAP_CENTER[0] };
+    const latSpan = health.bbox.maxLat - health.bbox.minLat;
+    const lngSpan = health.bbox.maxLng - health.bbox.minLng;
+    if (latSpan > 4 || lngSpan > 6) {
+      return undefined;
+    }
+    return {
+      lat: (health.bbox.minLat + health.bbox.maxLat) / 2,
+      lng: (health.bbox.minLng + health.bbox.maxLng) / 2,
+    };
   }, [start, health]);
+
+  const regionLabel = useMemo(() => formatRegionLabel(health?.region), [health?.region]);
 
   const syncUrl = useCallback(
     (overrides?: {
@@ -546,6 +554,7 @@ export function App() {
           hoverPoint={hoverPoint}
           activePinMode={activePinMode}
           mobileSheetExpanded={mobileSheetExpanded}
+          region={health?.region}
           regionBbox={health?.bbox}
           onMapClick={handleMapClick}
           onStartDragEnd={handleStartDragEnd}
@@ -625,9 +634,7 @@ export function App() {
                 RoutePlanner
               </h1>
               <p className="truncate text-[11px] font-medium text-blue-200/85">
-                {health?.region
-                  ? `Region: ${health.region.charAt(0).toUpperCase()}${health.region.slice(1)}`
-                  : 'Planer tras'}
+                {regionLabel ? `Region: ${regionLabel}` : 'Planer tras'}
               </p>
             </div>
           </div>

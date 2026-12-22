@@ -184,22 +184,22 @@ export function LocationInput({
       <div className="mb-1.5 flex items-center justify-between gap-2">
         <label
           htmlFor={id}
-          className="font-y2k text-[10px] font-bold tracking-[0.14em] text-blue-100/90 uppercase"
+          className="min-w-0 font-y2k text-[10px] font-bold leading-tight tracking-[0.1em] text-blue-100/90 uppercase"
         >
           {label}
         </label>
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={onSelectPinMode}
             title="Kliknij na mapie, aby ustawić ten punkt"
-            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold transition ${
+            className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold transition ${
               isActivePin
                 ? 'bg-gradient-to-b from-white via-sky-100 to-blue-200 text-[#0b2266] shadow-[0_0_12px_rgba(147,197,253,0.75)] ring-1 ring-white'
                 : 'border border-blue-200/30 bg-blue-950/45 text-blue-100 hover:border-blue-200/65 hover:bg-blue-800/45'
             }`}
           >
-            <MapPin className="h-3 w-3" />
+            <MapPin className="h-3 w-3 shrink-0" />
             <span>{isActivePin ? 'Kliknij mapę' : 'Z mapy'}</span>
           </button>
           <button
@@ -207,12 +207,12 @@ export function LocationInput({
             onClick={handleUseGps}
             disabled={isLocating}
             title="Użyj bieżącej lokalizacji GPS"
-            className="y2k-btn-silver inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-bold disabled:opacity-60"
+            className="y2k-btn-silver inline-flex shrink-0 items-center gap-1 whitespace-nowrap px-2.5 py-0.5 text-[11px] font-bold disabled:opacity-60"
           >
             {isLocating ? (
-              <Loader2 className="h-3 w-3 animate-spin" />
+              <Loader2 className="h-3 w-3 shrink-0 animate-spin" />
             ) : (
-              <Crosshair className="h-3 w-3" />
+              <Crosshair className="h-3 w-3 shrink-0" />
             )}
             <span>Mój GPS</span>
           </button>

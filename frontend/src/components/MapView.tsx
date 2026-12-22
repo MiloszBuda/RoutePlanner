@@ -30,6 +30,7 @@ interface MapViewProps {
   hoverPoint: HoverRoutePoint | null;
   activePinMode: ActivePinMode;
   mobileSheetExpanded?: boolean;
+  region?: string;
   regionBbox?: BoundingBox;
   onMapClick: (coords: LatLng) => void;
   onStartDragEnd: (coords: LatLng) => void;
@@ -199,6 +200,7 @@ export function MapView({
   hoverPoint,
   activePinMode,
   mobileSheetExpanded = false,
+  region,
   regionBbox,
   onMapClick,
   onStartDragEnd,
@@ -212,6 +214,7 @@ export function MapView({
   const targetMarkerRef = useRef<maplibregl.Marker | null>(null);
   const turnaroundMarkerRef = useRef<maplibregl.Marker | null>(null);
   const lastFittedRouteKeyRef = useRef<string>('');
+  const didApplyInitialRegionRef = useRef(false);
 
   const [legendOpen, setLegendOpen] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
@@ -587,6 +590,7 @@ export function MapView({
       turnaroundMarkerRef.current?.remove();
       turnaroundMarkerRef.current = null;
       lastFittedRouteKeyRef.current = '';
+      didApplyInitialRegionRef.current = false;
       map.remove();
       mapRef.current = null;
     };
@@ -600,19 +604,55 @@ export function MapView({
     map.getCanvas().style.cursor = activePinMode ? 'crosshair' : '';
   }, [activePinMode]);
 
-  // Center gently on regionBbox if provided and far from default (e.g. non-Podkarpackie graph)
+  // Frame initial map view for active backend region (full Poland or regional bbox) once on startup
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !regionBbox || start || target) return;
-    const midLng = (regionBbox.minLng + regionBbox.maxLng) / 2;
-    const midLat = (regionBbox.minLat + regionBbox.maxLat) / 2;
-    const isPodkarpackie =
-      Math.abs(midLat - DEFAULT_MAP_CENTER[1]) < 1.2 &&
-      Math.abs(midLng - DEFAULT_MAP_CENTER[0]) < 1.2;
-    if (!isPodkarpackie) {
-      map.jumpTo({ center: [midLng, midLat], zoom: 10 });
+    if (!map || didApplyInitialRegionRef.current || start || target || routes.length > 0) return;
+    if (!region && !regionBbox) return;
+
+    didApplyInitialRegionRef.current = true;
+    const canvas = map.getCanvas();
+    const width = canvas.clientWidth || window.innerWidth;
+    const height = canvas.clientHeight || window.innerHeight;
+    const isDesktop = width >= 1024;
+    const regionKey = region?.trim().toLowerCase();
+
+    if (regionBbox) {
+      let top = isDesktop ? 36 : 32;
+      let bottom = isDesktop ? 36 : 92;
+      let left = isDesktop ? Math.min(452, Math.floor(width * 0.45)) : 16;
+      let right = isDesktop ? 36 : 16;
+
+      const maxVert = Math.max(0, height - 80);
+      if (top + bottom > maxVert) {
+        const ratio = maxVert > 0 ? maxVert / (top + bottom) : 0;
+        top = Math.floor(top * ratio);
+        bottom = Math.floor(bottom * ratio);
+      }
+      const maxHoriz = Math.max(0, width - 80);
+      if (left + right > maxHoriz) {
+        const ratio = maxHoriz > 0 ? maxHoriz / (left + right) : 0;
+        left = Math.floor(left * ratio);
+        right = Math.floor(right * ratio);
+      }
+
+      const bounds = new maplibregl.LngLatBounds(
+        [regionBbox.minLng, regionBbox.minLat],
+        [regionBbox.maxLng, regionBbox.maxLat],
+      );
+      map.fitBounds(bounds, {
+        padding: { top, right, bottom, left },
+        maxZoom: regionKey === 'poland' ? 6.2 : 11,
+        duration: 0,
+      });
+      return;
     }
-  }, [regionBbox, start, target]);
+
+    map.jumpTo({
+      center: DEFAULT_MAP_CENTER,
+      zoom: DEFAULT_MAP_ZOOM,
+    });
+  }, [region, regionBbox, start, target, routes.length]);
 
   // Sync Start inflated 3D chrome balloon teardrop marker (anchored at bottom tip)
   useEffect(() => {
