@@ -16,8 +16,8 @@ export default defineConfig({
         description:
           'Planuj trasy rowerowe, gravelowe, MTB, biegowe i spacerowe z dokładnością do wybranego dystansu i nawierzchni.',
         lang: 'pl',
-        theme_color: '#0f172a',
-        background_color: '#f8fafc',
+        theme_color: '#0b2266',
+        background_color: '#06133a',
         display: 'standalone',
         orientation: 'any',
         start_url: '/',

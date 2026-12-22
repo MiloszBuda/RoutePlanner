@@ -73,7 +73,11 @@ export function ElevationChart({
   // Downsample path slightly for ultra-smooth SVG rendering on long routes
   const { linePath, areaPath, surfaceBlocks } = useMemo(() => {
     if (profile.length < 2) {
-      return { linePath: '', areaPath: '', surfaceBlocks: [] as Array<{ x1: number; x2: number; color: string; dashed?: boolean }> };
+      return {
+        linePath: '',
+        areaPath: '',
+        surfaceBlocks: [] as Array<{ x1: number; x2: number; color: string; dashed?: boolean }>,
+      };
     }
     const maxSamples = 240;
     const step = Math.max(1, Math.floor(profile.length / maxSamples));
@@ -85,14 +89,16 @@ export function ElevationChart({
       sampled.push(profile[profile.length - 1]);
     }
 
-    const pts = sampled.map((p) => `${toX(p.distanceKm).toFixed(1)},${toY(p.elevationM).toFixed(1)}`);
+    const pts = sampled.map(
+      (p) => `${toX(p.distanceKm).toFixed(1)},${toY(p.elevationM).toFixed(1)}`,
+    );
     const line = `M ${pts.join(' L ')}`;
     const baseY = (PAD_TOP + plotHeight).toFixed(1);
     const firstX = toX(sampled[0].distanceKm).toFixed(1);
     const lastX = toX(sampled[sampled.length - 1].distanceKm).toFixed(1);
     const area = `${line} L ${lastX},${baseY} L ${firstX},${baseY} Z`;
 
-    // Build contiguous surface color ribbon blocks along X axis
+    // Build contiguous surface color ribbon blocks along X axis (faithful to map surface colors)
     const blocks: Array<{ x1: number; x2: number; color: string; dashed?: boolean }> = [];
     let curStart = profile[0].distanceKm;
     let curCat = profile[0].surfaceCategory;
@@ -150,21 +156,21 @@ export function ElevationChart({
     : null;
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-xs">
+    <div className="y2k-card-liquid y2k-card-liquid-alt p-3.5">
       <div className="mb-1.5 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-          <Mountain className="h-3.5 w-3.5 text-emerald-600" />
-          <span>Profil wysokościowy</span>
+        <div className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-blue-100 uppercase">
+          <Mountain className="h-3.5 w-3.5 text-sky-300" />
+          <span className="font-y2k text-[11px] tracking-wider">Profil wysokości</span>
         </div>
-        <div className="flex items-center gap-2 text-[11px] tabular-nums text-slate-500">
-          <span className="font-medium text-emerald-700">+{route.elevationGainM} m</span>
-          <span className="text-slate-300">/</span>
-          <span className="font-medium text-rose-600">-{route.elevationLossM} m</span>
+        <div className="flex items-center gap-2 text-[11px] tabular-nums">
+          <span className="font-semibold text-sky-200">+{route.elevationGainM} m</span>
+          <span className="text-blue-300/45">/</span>
+          <span className="font-semibold text-blue-200/80">-{route.elevationLossM} m</span>
         </div>
       </div>
 
       {!stats.hasRealElevation && (
-        <p className="mb-1.5 rounded-md bg-amber-50 px-2 py-1 text-[11px] text-amber-800">
+        <p className="mb-1.5 rounded-xl border border-amber-300/40 bg-amber-500/20 px-2.5 py-1 text-[11px] text-amber-100">
           Dane wysokościowe są niedostępne dla tej trasy — pokazano profil płaski.
         </p>
       )}
@@ -172,30 +178,30 @@ export function ElevationChart({
       <div className="relative select-none">
         {hover && hoverSurfaceMeta && (
           <div
-            className="pointer-events-none absolute -top-1 z-10 rounded-lg border border-slate-200 bg-slate-900/95 px-2.5 py-1.5 text-[11px] text-white shadow-lg"
+            className="pointer-events-none absolute -top-1 z-10 rounded-2xl border border-blue-200/55 bg-[#071645]/95 px-2.5 py-1.5 text-[11px] text-white shadow-[0_8px_22px_rgba(3,12,42,0.65)] backdrop-blur-md"
             style={{
-              left: `${Math.min(62, Math.max(4, ((hoverX - PAD_LEFT) / plotWidth) * 100 - 16))}%`,
+              left: `${Math.min(60, Math.max(4, ((hoverX - PAD_LEFT) / plotWidth) * 100 - 16))}%`,
             }}
           >
             <div className="flex items-center gap-2 font-semibold tabular-nums">
               <span>{formatKm(hover.distanceKm)}</span>
-              <span className="text-emerald-400">{Math.round(hover.elevationM)} m n.p.m.</span>
+              <span className="text-sky-300">{Math.round(hover.elevationM)} m n.p.m.</span>
               <span
                 className={
                   hover.slopePct >= 4
                     ? 'text-amber-300'
                     : hover.slopePct <= -4
-                      ? 'text-sky-300'
-                      : 'text-slate-300'
+                      ? 'text-cyan-300'
+                      : 'text-blue-200'
                 }
               >
                 {hover.slopePct > 0 ? '+' : ''}
                 {hover.slopePct.toFixed(1).replace('.', ',')}%
               </span>
             </div>
-            <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-slate-300">
+            <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-blue-100/90">
               <span
-                className="inline-block h-2 w-2 rounded-full"
+                className="inline-block h-2 w-2 rounded-full ring-1 ring-white/70"
                 style={{ backgroundColor: hoverSurfaceMeta.color }}
               />
               <span>
@@ -219,13 +225,19 @@ export function ElevationChart({
           aria-label="Wykres profilu wysokościowego trasy"
         >
           <defs>
-            <linearGradient id="elevFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#10b981" stopOpacity="0.34" />
-              <stop offset="100%" stopColor="#10b981" stopOpacity="0.04" />
+            <linearGradient id="y2kElevFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#93c5fd" stopOpacity="0.58" />
+              <stop offset="48%" stopColor="#3b82f6" stopOpacity="0.28" />
+              <stop offset="100%" stopColor="#1338a8" stopOpacity="0.04" />
+            </linearGradient>
+            <linearGradient id="y2kElevStroke" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#e0f2fe" />
+              <stop offset="50%" stopColor="#ffffff" />
+              <stop offset="100%" stopColor="#93c5fd" />
             </linearGradient>
           </defs>
 
-          {/* Horizontal grid lines */}
+          {/* Horizontal silver grid lines */}
           {[stats.maxEle, midEle, stats.minEle].map((eleVal) => {
             const y = toY(eleVal);
             return (
@@ -235,7 +247,7 @@ export function ElevationChart({
                   y1={y}
                   x2={PAD_LEFT + plotWidth}
                   y2={y}
-                  stroke="#e2e8f0"
+                  stroke="rgba(191, 219, 254, 0.24)"
                   strokeDasharray="3 3"
                   strokeWidth="1"
                 />
@@ -244,8 +256,8 @@ export function ElevationChart({
                   y={y + 3}
                   textAnchor="end"
                   fontSize="9.5"
-                  fill="#64748b"
-                  fontFamily="system-ui, sans-serif"
+                  fill="#bfdbfe"
+                  fontFamily="'Space Grotesk', system-ui, sans-serif"
                 >
                   {eleVal}m
                 </text>
@@ -253,18 +265,18 @@ export function ElevationChart({
             );
           })}
 
-          {/* Area and elevation line */}
-          <path d={areaPath} fill="url(#elevFill)" />
+          {/* Area and chrome elevation line */}
+          <path d={areaPath} fill="url(#y2kElevFill)" />
           <path
             d={linePath}
             fill="none"
-            stroke="#059669"
-            strokeWidth="2"
+            stroke="url(#y2kElevStroke)"
+            strokeWidth="2.2"
             strokeLinejoin="round"
             strokeLinecap="round"
           />
 
-          {/* Surface color ribbon right below plot */}
+          {/* Surface color ribbon right below plot (exact map colors) */}
           <g transform={`translate(0, ${PAD_TOP + plotHeight + 3})`}>
             {surfaceBlocks.map((b, i) => (
               <rect
@@ -274,7 +286,7 @@ export function ElevationChart({
                 width={Math.max(1, b.x2 - b.x1)}
                 height={5}
                 fill={b.color}
-                opacity={b.dashed ? 0.6 : 0.95}
+                opacity={b.dashed ? 0.68 : 0.96}
               />
             ))}
           </g>
@@ -287,14 +299,14 @@ export function ElevationChart({
               y={CHART_HEIGHT - 5}
               textAnchor={idx === 0 ? 'start' : idx === xTicks.length - 1 ? 'end' : 'middle'}
               fontSize="9.5"
-              fill="#64748b"
-              fontFamily="system-ui, sans-serif"
+              fill="#bfdbfe"
+              fontFamily="'Space Grotesk', system-ui, sans-serif"
             >
               {tick.label} km
             </text>
           ))}
 
-          {/* Interactive hover crosshair */}
+          {/* Interactive glowing chrome hover crosshair */}
           {hover && (
             <g>
               <line
@@ -302,15 +314,16 @@ export function ElevationChart({
                 y1={PAD_TOP}
                 x2={hoverX}
                 y2={PAD_TOP + plotHeight + 8}
-                stroke="#0f172a"
-                strokeWidth="1.2"
+                stroke="rgba(224, 242, 254, 0.85)"
+                strokeWidth="1.3"
                 strokeDasharray="3 2"
               />
+              <circle cx={hoverX} cy={hoverY} r="8" fill="rgba(147, 197, 253, 0.35)" />
               <circle
                 cx={hoverX}
                 cy={hoverY}
                 r="4.5"
-                fill="#10b981"
+                fill="#3b82f6"
                 stroke="#ffffff"
                 strokeWidth="2"
               />

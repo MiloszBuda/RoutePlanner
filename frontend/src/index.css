@@ -9,13 +9,347 @@
     margin: 0;
     padding: 0;
     overflow: hidden;
+    font-family: 'Space Grotesk', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   }
 }
 
-/* Custom sleek scrollbars for sidebar */
+/* =========================================================
+   Y2K LIQUID CHROME + ELECTRIC COBALT DESIGN SYSTEM
+   ========================================================= */
+
+.font-y2k {
+  font-family: 'Syne', 'Space Grotesk', system-ui, sans-serif;
+}
+
+.y2k-chrome-text {
+  background: linear-gradient(
+    180deg,
+    #ffffff 0%,
+    #e8f3ff 34%,
+    #9cc1f7 52%,
+    #ffffff 74%,
+    #c7e0ff 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 1px 6px rgba(59, 130, 246, 0.45));
+}
+
+/* Main floating cobalt liquid-metal glass sidebar / mobile sheet */
+.y2k-sidebar {
+  background:
+    radial-gradient(120% 70% at 15% 0%, rgba(96, 165, 250, 0.28) 0%, transparent 56%),
+    radial-gradient(90% 60% at 95% 100%, rgba(37, 99, 235, 0.3) 0%, transparent 58%),
+    linear-gradient(160deg, rgba(11, 34, 102, 0.9) 0%, rgba(18, 52, 146, 0.85) 48%, rgba(7, 21, 66, 0.93) 100%);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  border: 1px solid rgba(219, 234, 254, 0.42);
+  box-shadow:
+    0 24px 54px rgba(4, 13, 46, 0.56),
+    0 0 0 1px rgba(147, 197, 253, 0.16),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -1px 0 rgba(96, 165, 250, 0.28);
+}
+
+/* Organic melted asymmetric liquid cards (NOT boxy rectangles) */
+.y2k-card-liquid {
+  position: relative;
+  border-radius: 24px 17px 26px 19px / 18px 24px 17px 23px;
+  background: linear-gradient(
+    162deg,
+    rgba(226, 240, 255, 0.18) 0%,
+    rgba(147, 197, 253, 0.09) 45%,
+    rgba(10, 29, 88, 0.38) 100%
+  );
+  border: 1px solid rgba(219, 234, 254, 0.34);
+  box-shadow:
+    0 10px 26px rgba(4, 14, 48, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.46),
+    inset 0 -1px 0 rgba(59, 130, 246, 0.2);
+  transition:
+    border-radius 0.3s ease,
+    border-color 0.22s ease,
+    box-shadow 0.22s ease,
+    background 0.22s ease;
+}
+
+.y2k-card-liquid::before {
+  content: '';
+  position: absolute;
+  inset: 1px 10% auto 10%;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.72) 50%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+.y2k-card-liquid-alt {
+  border-radius: 19px 26px 18px 24px / 24px 18px 23px 19px;
+}
+
+.y2k-card-liquid:hover {
+  border-color: rgba(219, 234, 254, 0.56);
+}
+
+.y2k-card-selected {
+  border-radius: 26px 18px 28px 20px / 20px 26px 18px 25px;
+  background:
+    radial-gradient(100% 90% at 18% 0%, rgba(147, 197, 253, 0.34) 0%, transparent 62%),
+    linear-gradient(155deg, rgba(37, 99, 235, 0.42) 0%, rgba(19, 56, 168, 0.38) 54%, rgba(11, 34, 102, 0.62) 100%);
+  border: 1px solid rgba(224, 242, 254, 0.78);
+  box-shadow:
+    0 12px 30px rgba(29, 78, 216, 0.45),
+    0 0 0 1px rgba(191, 219, 254, 0.32),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.75),
+    inset 0 -1px 0 rgba(147, 197, 253, 0.35);
+}
+
+/* Organic melted activity tiles */
+.y2k-tile-liquid {
+  position: relative;
+  border-radius: 19px 13px 21px 14px / 14px 19px 13px 20px;
+  background: linear-gradient(
+    175deg,
+    rgba(232, 243, 255, 0.2) 0%,
+    rgba(147, 197, 253, 0.1) 48%,
+    rgba(9, 26, 80, 0.42) 100%
+  );
+  border: 1px solid rgba(219, 234, 254, 0.34);
+  box-shadow:
+    0 6px 14px rgba(4, 13, 44, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  transition:
+    transform 0.18s ease,
+    border-radius 0.28s ease,
+    box-shadow 0.22s ease,
+    border-color 0.22s ease;
+}
+
+.y2k-tile-liquid:nth-child(even) {
+  border-radius: 14px 20px 15px 19px / 19px 14px 20px 13px;
+}
+
+.y2k-tile-liquid:hover {
+  transform: translateY(-1px);
+  border-color: rgba(219, 234, 254, 0.65);
+  box-shadow:
+    0 8px 18px rgba(37, 99, 235, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+.y2k-tile-active {
+  background: linear-gradient(
+    180deg,
+    #cfe5ff 0%,
+    #60a5fa 24%,
+    #2563eb 58%,
+    #1338a8 84%,
+    #60a5fa 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    0 8px 22px rgba(37, 99, 235, 0.6),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.88),
+    inset 0 -2px 4px rgba(10, 26, 78, 0.5);
+}
+
+/* Melted segmented track */
+.y2k-track-liquid {
+  border-radius: 20px 15px 22px 16px / 16px 20px 15px 21px;
+  background: rgba(5, 16, 54, 0.52);
+  border: 1px solid rgba(191, 219, 254, 0.28);
+  box-shadow: inset 0 2px 6px rgba(3, 10, 36, 0.45);
+}
+
+/* Primary glossy liquid-chrome-cobalt CTA pill */
+.y2k-cta-chrome {
+  position: relative;
+  overflow: hidden;
+  border-radius: 26px 19px 28px 21px / 21px 26px 19px 25px;
+  background: linear-gradient(
+    180deg,
+    #dbeafe 0%,
+    #60a5fa 18%,
+    #2563eb 48%,
+    #1338a8 78%,
+    #3b82f6 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  box-shadow:
+    0 10px 28px rgba(37, 99, 235, 0.55),
+    0 2px 6px rgba(4, 13, 44, 0.45),
+    inset 0 2px 1px rgba(255, 255, 255, 0.88),
+    inset 0 -2px 5px rgba(8, 22, 68, 0.5);
+  transition:
+    transform 0.16s ease,
+    box-shadow 0.22s ease,
+    border-radius 0.3s ease,
+    filter 0.2s ease;
+}
+
+.y2k-cta-chrome::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 8%;
+  right: 8%;
+  height: 44%;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.04) 100%);
+  pointer-events: none;
+}
+
+.y2k-cta-chrome:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-radius: 22px 26px 21px 28px / 25px 20px 26px 21px;
+  box-shadow:
+    0 14px 34px rgba(59, 130, 246, 0.68),
+    0 0 18px rgba(147, 197, 253, 0.45),
+    inset 0 2px 1px rgba(255, 255, 255, 0.95),
+    inset 0 -2px 5px rgba(8, 22, 68, 0.45);
+}
+
+.y2k-cta-chrome:active:not(:disabled) {
+  transform: translateY(0px) scale(0.99);
+}
+
+.y2k-cta-chrome:disabled {
+  background: linear-gradient(180deg, rgba(148, 175, 218, 0.32) 0%, rgba(62, 86, 134, 0.38) 100%);
+  border-color: rgba(191, 219, 254, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+/* Mirror-polished silver-chrome pill button (high-contrast bright Y2K metal) */
+.y2k-btn-silver {
+  position: relative;
+  border-radius: 20px 14px 22px 16px / 15px 20px 14px 21px;
+  background: linear-gradient(
+    180deg,
+    #ffffff 0%,
+    #e5f0ff 42%,
+    #b7d1f7 66%,
+    #eef6ff 100%
+  );
+  color: #0b2266;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow:
+    0 6px 16px rgba(5, 16, 56, 0.35),
+    inset 0 1.5px 0 #ffffff,
+    inset 0 -1.5px 2px rgba(37, 99, 235, 0.24);
+  transition:
+    transform 0.16s ease,
+    box-shadow 0.2s ease,
+    filter 0.2s ease;
+}
+
+.y2k-btn-silver:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.04);
+  box-shadow:
+    0 8px 22px rgba(59, 130, 246, 0.45),
+    inset 0 1.5px 0 #ffffff;
+}
+
+/* Translucent smoked chrome-cobalt pill button */
+.y2k-btn-glass {
+  border-radius: 18px 13px 20px 14px / 14px 18px 13px 19px;
+  background: linear-gradient(180deg, rgba(226, 240, 255, 0.2) 0%, rgba(19, 56, 168, 0.26) 100%);
+  border: 1px solid rgba(219, 234, 254, 0.36);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  transition: all 0.18s ease;
+}
+
+.y2k-btn-glass:hover:not(:disabled) {
+  background: linear-gradient(180deg, rgba(226, 240, 255, 0.3) 0%, rgba(37, 99, 235, 0.38) 100%);
+  border-color: rgba(219, 234, 254, 0.65);
+}
+
+/* Smoked dark-cobalt input well */
+.y2k-input {
+  border-radius: 18px 13px 20px 14px / 14px 18px 13px 19px;
+  background: rgba(6, 17, 54, 0.62);
+  border: 1px solid rgba(191, 219, 254, 0.36);
+  color: #f8fbff;
+  box-shadow:
+    inset 0 2px 6px rgba(2, 8, 30, 0.5),
+    0 1px 0 rgba(255, 255, 255, 0.22);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease;
+}
+
+.y2k-input::placeholder {
+  color: rgba(191, 219, 254, 0.56);
+}
+
+.y2k-input:focus {
+  outline: none;
+  background: rgba(8, 22, 68, 0.78);
+  border-color: rgba(219, 234, 254, 0.85);
+  box-shadow:
+    0 0 0 3px rgba(96, 165, 250, 0.36),
+    inset 0 2px 5px rgba(2, 8, 30, 0.45);
+}
+
+/* Floating Y2K glass controls over the bright OpenFreeMap canvas */
+.y2k-map-glass {
+  background: linear-gradient(
+    155deg,
+    rgba(11, 34, 102, 0.88) 0%,
+    rgba(22, 60, 164, 0.84) 55%,
+    rgba(8, 23, 72, 0.92) 100%
+  );
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  border: 1px solid rgba(219, 234, 254, 0.48);
+  box-shadow:
+    0 10px 26px rgba(5, 16, 56, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+/* Sleek chrome range slider */
+.y2k-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 8px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, rgba(191, 219, 254, 0.35) 0%, rgba(96, 165, 250, 0.65) 100%);
+  border: 1px solid rgba(219, 234, 254, 0.35);
+  box-shadow: inset 0 1px 3px rgba(4, 13, 44, 0.5);
+}
+
+.y2k-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  cursor: pointer;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #dbeafe 42%, #3b82f6 78%, #1338a8 100%);
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.65);
+}
+
+.y2k-range::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  cursor: pointer;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #dbeafe 42%, #3b82f6 78%, #1338a8 100%);
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.65);
+}
+
+/* Custom sleek chrome scrollbars for sidebar */
 .custom-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.5) transparent;
+  scrollbar-color: rgba(191, 219, 254, 0.45) transparent;
 }
 .custom-scrollbar::-webkit-scrollbar {
   width: 6px;
@@ -25,19 +359,19 @@
   background: transparent;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background-color: rgba(148, 163, 184, 0.45);
+  background: linear-gradient(180deg, rgba(219, 234, 254, 0.55), rgba(96, 165, 250, 0.45));
   border-radius: 9999px;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(100, 116, 139, 0.7);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(147, 197, 253, 0.72));
 }
 
 /* Striped pattern for estimated/unknown surface bars */
 .surface-striped {
   background-image: repeating-linear-gradient(
     -45deg,
-    rgba(255, 255, 255, 0.28),
-    rgba(255, 255, 255, 0.28) 4px,
+    rgba(255, 255, 255, 0.32),
+    rgba(255, 255, 255, 0.32) 4px,
     transparent 4px,
     transparent 8px
   );
@@ -54,8 +388,41 @@
   }
 }
 
+/* Y2K chrome styling for MapLibre navigation & scale controls (map tiles untouched) */
 .maplibregl-ctrl-group {
-  border-radius: 10px !important;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14) !important;
-  border: 1px solid rgba(226, 232, 240, 0.9) !important;
+  border-radius: 16px 12px 18px 13px / 13px 16px 12px 17px !important;
+  overflow: hidden;
+  background: linear-gradient(
+    165deg,
+    rgba(11, 34, 102, 0.9) 0%,
+    rgba(22, 60, 164, 0.86) 55%,
+    rgba(8, 22, 68, 0.94) 100%
+  ) !important;
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(219, 234, 254, 0.5) !important;
+  box-shadow:
+    0 10px 24px rgba(5, 16, 56, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5) !important;
+}
+
+.maplibregl-ctrl-group button + button {
+  border-top: 1px solid rgba(191, 219, 254, 0.25) !important;
+}
+
+.maplibregl-ctrl-group button:hover {
+  background-color: rgba(96, 165, 250, 0.26) !important;
+}
+
+.maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(1) brightness(1.2);
+}
+
+.maplibregl-ctrl-scale {
+  background: rgba(11, 34, 102, 0.85) !important;
+  color: #e0f2fe !important;
+  border-color: rgba(191, 219, 254, 0.72) !important;
+  border-radius: 0 0 8px 8px;
+  font-family: 'Space Grotesk', system-ui, sans-serif !important;
+  font-weight: 600;
+  backdrop-filter: blur(8px);
 }

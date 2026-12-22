@@ -38,19 +38,9 @@ export function LocationInput({
   const [activeIdx, setActiveIdx] = useState(-1);
 
   const containerRef = useRef<HTMLDivElement>(null);
-  const skipNextFetchRef = useRef(false);
-  const queryRef = useRef(query);
-  queryRef.current = query;
   const lastEmittedValueRef = useRef<LocationPoint | null>(value);
   const biasCenterRef = useRef<LatLng | undefined>(biasCenter);
   biasCenterRef.current = biasCenter;
-
-  const setQuerySkippingFetch = (nextLabel: string) => {
-    if (nextLabel !== queryRef.current) {
-      skipNextFetchRef.current = true;
-      setQuery(nextLabel);
-    }
-  };
 
   // Sync external changes (map click, swap, URL load, history load) without clobbering user edits
   useEffect(() => {
@@ -58,8 +48,7 @@ export function LocationInput({
       return;
     }
     lastEmittedValueRef.current = value;
-    const nextLabel = value?.label ?? '';
-    setQuerySkippingFetch(nextLabel);
+    setQuery(value?.label ?? '');
     setSuggestions([]);
     setIsOpen(false);
     setGeoError(null);
@@ -76,10 +65,12 @@ export function LocationInput({
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, []);
 
-  // Debounced Photon autocomplete (350 ms) — biasCenter read from ref so map moves never trigger re-fetch
+  // Debounced Photon autocomplete (350 ms) — never fetches when query already matches a resolved value (StrictMode-safe)
   useEffect(() => {
-    if (skipNextFetchRef.current) {
-      skipNextFetchRef.current = false;
+    if (value && query === value.label) {
+      setSuggestions([]);
+      setIsOpen(false);
+      setIsSearching(false);
       return;
     }
 
@@ -114,7 +105,7 @@ export function LocationInput({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [query]);
+  }, [query, value]);
 
   const emitPoint = (point: LocationPoint | null) => {
     lastEmittedValueRef.current = point;
@@ -123,7 +114,7 @@ export function LocationInput({
 
   const handleSelectSuggestion = (item: GeocodeResult) => {
     const displayLabel = item.label || item.name;
-    setQuerySkippingFetch(displayLabel);
+    setQuery(displayLabel);
     setSuggestions([]);
     setIsOpen(false);
     setGeoError(null);
@@ -146,7 +137,7 @@ export function LocationInput({
       (pos) => {
         const { latitude, longitude } = pos.coords;
         const gpsLabel = `Moja lokalizacja (${formatCoords(latitude, longitude)})`;
-        setQuerySkippingFetch(gpsLabel);
+        setQuery(gpsLabel);
         setSuggestions([]);
         setIsOpen(false);
         setIsLocating(false);
@@ -190,8 +181,11 @@ export function LocationInput({
 
   return (
     <div ref={containerRef} className="relative">
-      <div className="mb-1 flex items-center justify-between gap-2">
-        <label htmlFor={id} className="text-xs font-semibold tracking-wide text-slate-600 uppercase">
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <label
+          htmlFor={id}
+          className="font-y2k text-[10px] font-bold tracking-[0.14em] text-blue-100/90 uppercase"
+        >
           {label}
         </label>
         <div className="flex items-center gap-1.5">
@@ -199,10 +193,10 @@ export function LocationInput({
             type="button"
             onClick={onSelectPinMode}
             title="Kliknij na mapie, aby ustawić ten punkt"
-            className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium transition ${
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold transition ${
               isActivePin
-                ? 'bg-emerald-100 text-emerald-800 ring-1 ring-emerald-400'
-                : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
+                ? 'bg-gradient-to-b from-white via-sky-100 to-blue-200 text-[#0b2266] shadow-[0_0_12px_rgba(147,197,253,0.75)] ring-1 ring-white'
+                : 'border border-blue-200/30 bg-blue-950/45 text-blue-100 hover:border-blue-200/65 hover:bg-blue-800/45'
             }`}
           >
             <MapPin className="h-3 w-3" />
@@ -213,7 +207,7 @@ export function LocationInput({
             onClick={handleUseGps}
             disabled={isLocating}
             title="Użyj bieżącej lokalizacji GPS"
-            className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-60"
+            className="y2k-btn-silver inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-bold disabled:opacity-60"
           >
             {isLocating ? (
               <Loader2 className="h-3 w-3 animate-spin" />
@@ -227,7 +221,7 @@ export function LocationInput({
 
       <div className="relative flex items-center">
         <span
-          className={`pointer-events-none absolute left-2.5 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold text-white shadow-sm ${badgeColorClass}`}
+          className={`pointer-events-none absolute left-2.5 flex h-6 w-6 items-center justify-center rounded-full font-y2k text-[11px] font-extrabold shadow-[0_2px_8px_rgba(3,10,36,0.55)] ring-1 ring-white/80 ${badgeColorClass}`}
         >
           {badgeText}
         </span>
@@ -250,27 +244,25 @@ export function LocationInput({
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
           autoComplete="off"
-          className={`w-full rounded-xl border bg-white py-2.5 pr-9 pl-10 text-sm text-slate-900 shadow-xs transition placeholder:text-slate-400 focus:outline-none ${
-            isActivePin
-              ? 'border-emerald-500 ring-2 ring-emerald-500/20'
-              : 'border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20'
+          className={`y2k-input w-full py-2.5 pr-9 pl-10 text-sm font-medium ${
+            isActivePin ? 'border-white ring-2 ring-sky-300/60' : ''
           }`}
         />
         <div className="absolute right-2.5 flex items-center">
           {isSearching ? (
-            <Loader2 className="h-4 w-4 animate-spin text-slate-400" />
+            <Loader2 className="h-4 w-4 animate-spin text-sky-300" />
           ) : query ? (
             <button
               type="button"
               onClick={() => {
-                setQuerySkippingFetch('');
+                setQuery('');
                 setSuggestions([]);
                 setIsOpen(false);
                 setGeoError(null);
                 emitPoint(null);
               }}
               aria-label={`Wyczyść pole ${label}`}
-              className="rounded-full p-0.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+              className="rounded-full p-0.5 text-blue-200/75 transition hover:bg-blue-400/25 hover:text-white"
             >
               <X className="h-4 w-4" />
             </button>
@@ -279,15 +271,15 @@ export function LocationInput({
       </div>
 
       {geoError && (
-        <p className="mt-1 text-xs font-medium text-rose-600" role="alert">
+        <p className="mt-1 text-xs font-medium text-rose-200" role="alert">
           {geoError}
         </p>
       )}
 
       {isOpen && (
-        <div className="absolute right-0 left-0 z-30 mt-1 max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
+        <div className="absolute right-0 left-0 z-30 mt-1.5 max-h-60 overflow-y-auto rounded-[20px_14px_22px_16px/16px_20px_14px_22px] border border-blue-200/50 bg-[#081a52]/96 py-1.5 shadow-[0_18px_38px_rgba(3,10,36,0.68)] backdrop-blur-xl">
           {suggestions.length === 0 ? (
-            <div className="px-3 py-2 text-xs text-slate-500">
+            <div className="px-3.5 py-2 text-xs text-blue-200/80">
               Brak wyników dla „{query.trim()}”. Wskaż punkt bezpośrednio na mapie.
             </div>
           ) : (
@@ -299,15 +291,17 @@ export function LocationInput({
                   e.preventDefault();
                   handleSelectSuggestion(item);
                 }}
-                className={`flex w-full items-start gap-2.5 px-3 py-2 text-left transition ${
-                  idx === activeIdx ? 'bg-emerald-50 text-emerald-950' : 'hover:bg-slate-50'
+                className={`flex w-full items-start gap-2.5 px-3.5 py-2 text-left transition ${
+                  idx === activeIdx
+                    ? 'bg-gradient-to-r from-blue-500/45 to-sky-400/25 text-white'
+                    : 'text-blue-50 hover:bg-blue-500/25'
                 }`}
               >
-                <Navigation className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                <Navigation className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-300" />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-medium text-slate-800">{item.name}</div>
+                  <div className="truncate text-sm font-semibold text-white">{item.name}</div>
                   {item.label && item.label !== item.name && (
-                    <div className="truncate text-xs text-slate-500">{item.label}</div>
+                    <div className="truncate text-xs text-blue-200/80">{item.label}</div>
                   )}
                 </div>
               </button>

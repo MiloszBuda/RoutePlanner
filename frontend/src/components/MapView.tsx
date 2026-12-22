@@ -37,51 +37,149 @@ interface MapViewProps {
   onSelectRoute: (routeId: string) => void;
 }
 
-function createPinElement(letter: 'A' | 'B', bgHex: string, title: string): HTMLDivElement {
+/**
+ * Inflated 3D Y2K liquid-chrome balloon teardrop pin SVG.
+ * Pin A = Electric Cobalt + Mirror Chrome horizon reflection.
+ * Pin B = Liquid Silver-Chrome + Iridescent Cyan/Sapphire reflection.
+ * Hover animation lives strictly on the inner <svg> so MapLibre's marker transform is never disturbed.
+ */
+function createBalloonPinElement(letter: 'A' | 'B', title: string): HTMLDivElement {
   const wrapper = document.createElement('div');
-  wrapper.className = 'group cursor-grab active:cursor-grabbing';
+  wrapper.className = 'group cursor-grab active:cursor-grabbing select-none';
   wrapper.title = title;
-  wrapper.innerHTML = `
-    <div style="
-      width: 32px;
-      height: 32px;
-      border-radius: 9999px;
-      background: ${bgHex};
-      border: 3px solid #ffffff;
-      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.35);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: #ffffff;
-      font-weight: 800;
-      font-size: 13px;
-      font-family: system-ui, -apple-system, sans-serif;
-    ">${letter}</div>
-  `;
+
+  if (letter === 'A') {
+    wrapper.innerHTML = `
+      <svg viewBox="0 0 48 60" width="42" height="52" aria-hidden="true"
+        class="block transition-transform duration-200 group-hover:scale-110 group-hover:-translate-y-0.5"
+        style="filter: drop-shadow(0 6px 10px rgba(7, 22, 72, 0.42)); overflow: visible;">
+        <defs>
+          <clipPath id="y2k-pin-a-clip">
+            <path d="M24 3 C37.2 3 44.5 12.2 44.5 23.4 C44.5 35.2 30.8 44.6 24 54.5 C17.2 44.6 3.5 35.2 3.5 23.4 C3.5 12.2 10.8 3 24 3 Z"/>
+          </clipPath>
+          <linearGradient id="y2k-pin-a-body" x1="0.2" y1="0" x2="0.85" y2="1">
+            <stop offset="0%" stop-color="#f4f9ff"/>
+            <stop offset="22%" stop-color="#60a5fa"/>
+            <stop offset="50%" stop-color="#1d4ed8"/>
+            <stop offset="72%" stop-color="#091b56"/>
+            <stop offset="88%" stop-color="#2563eb"/>
+            <stop offset="100%" stop-color="#cfe5ff"/>
+          </linearGradient>
+          <radialGradient id="y2k-pin-a-puff" cx="0.34" cy="0.26" r="0.62">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.92"/>
+            <stop offset="35%" stop-color="#bfdbfe" stop-opacity="0.4"/>
+            <stop offset="100%" stop-color="#1d4ed8" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="y2k-pin-a-horizon" x1="0" y1="0" x2="1" y2="0.4">
+            <stop offset="0%" stop-color="#06123a" stop-opacity="0.72"/>
+            <stop offset="50%" stop-color="#1e40af" stop-opacity="0.35"/>
+            <stop offset="100%" stop-color="#93c5fd" stop-opacity="0.6"/>
+          </linearGradient>
+          <linearGradient id="y2k-pin-a-rim" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="55%" stop-color="#93c5fd"/>
+            <stop offset="100%" stop-color="#e0f2fe"/>
+          </linearGradient>
+        </defs>
+        <ellipse cx="24" cy="56" rx="10" ry="3.2" fill="rgba(7, 22, 72, 0.32)"/>
+        <g clip-path="url(#y2k-pin-a-clip)">
+          <path d="M24 3 C37.2 3 44.5 12.2 44.5 23.4 C44.5 35.2 30.8 44.6 24 54.5 C17.2 44.6 3.5 35.2 3.5 23.4 C3.5 12.2 10.8 3 24 3 Z" fill="url(#y2k-pin-a-body)"/>
+          <path d="M2 27 C12 20 20 34 31 27 C39 22 43 24 47 28 L47 56 L2 56 Z" fill="url(#y2k-pin-a-horizon)"/>
+          <path d="M4 37 C14 43 32 42 44 33 L44 56 L4 56 Z" fill="#93c5fd" fill-opacity="0.36"/>
+          <ellipse cx="18.5" cy="15.5" rx="12" ry="9.5" fill="url(#y2k-pin-a-puff)"/>
+          <path d="M11.5 19 C11.5 11.5 17 7 24.5 7 C20 9.8 16.5 14 15.5 20.5 C14.5 22.8 11.5 22 11.5 19 Z" fill="#ffffff" fill-opacity="0.88"/>
+          <circle cx="35.5" cy="14" r="2.2" fill="#ffffff" fill-opacity="0.72"/>
+        </g>
+        <path d="M24 3 C37.2 3 44.5 12.2 44.5 23.4 C44.5 35.2 30.8 44.6 24 54.5 C17.2 44.6 3.5 35.2 3.5 23.4 C3.5 12.2 10.8 3 24 3 Z"
+          fill="none" stroke="url(#y2k-pin-a-rim)" stroke-width="1.8"/>
+        <text x="24" y="29" text-anchor="middle" fill="#ffffff"
+          font-family="'Space Grotesk', system-ui, sans-serif"
+          font-size="16.5" font-weight="800"
+          style="paint-order: stroke; stroke: rgba(7, 22, 72, 0.72); stroke-width: 2.6px; stroke-linejoin: round;">A</text>
+      </svg>
+    `;
+  } else {
+    wrapper.innerHTML = `
+      <svg viewBox="0 0 48 60" width="42" height="52" aria-hidden="true"
+        class="block transition-transform duration-200 group-hover:scale-110 group-hover:-translate-y-0.5"
+        style="filter: drop-shadow(0 6px 10px rgba(15, 23, 66, 0.4)); overflow: visible;">
+        <defs>
+          <clipPath id="y2k-pin-b-clip">
+            <path d="M24 3 C37.2 3 44.5 12.2 44.5 23.4 C44.5 35.2 30.8 44.6 24 54.5 C17.2 44.6 3.5 35.2 3.5 23.4 C3.5 12.2 10.8 3 24 3 Z"/>
+          </clipPath>
+          <linearGradient id="y2k-pin-b-body" x1="0.15" y1="0" x2="0.88" y2="1">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="28%" stop-color="#e2eeff"/>
+            <stop offset="52%" stop-color="#8da6d4"/>
+            <stop offset="72%" stop-color="#1e2b5c"/>
+            <stop offset="88%" stop-color="#a5f3fc"/>
+            <stop offset="100%" stop-color="#ffffff"/>
+          </linearGradient>
+          <radialGradient id="y2k-pin-b-puff" cx="0.34" cy="0.25" r="0.62">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.98"/>
+            <stop offset="45%" stop-color="#e0f2fe" stop-opacity="0.45"/>
+            <stop offset="100%" stop-color="#6366f1" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="y2k-pin-b-horizon" x1="0" y1="0" x2="1" y2="0.35">
+            <stop offset="0%" stop-color="#1e1b4b" stop-opacity="0.62"/>
+            <stop offset="52%" stop-color="#312e81" stop-opacity="0.36"/>
+            <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.48"/>
+          </linearGradient>
+          <linearGradient id="y2k-pin-b-rim" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="50%" stop-color="#a5f3fc"/>
+            <stop offset="100%" stop-color="#4338ca"/>
+          </linearGradient>
+        </defs>
+        <ellipse cx="24" cy="56" rx="10" ry="3.2" fill="rgba(15, 23, 66, 0.3)"/>
+        <g clip-path="url(#y2k-pin-b-clip)">
+          <path d="M24 3 C37.2 3 44.5 12.2 44.5 23.4 C44.5 35.2 30.8 44.6 24 54.5 C17.2 44.6 3.5 35.2 3.5 23.4 C3.5 12.2 10.8 3 24 3 Z" fill="url(#y2k-pin-b-body)"/>
+          <path d="M2 28 C14 21 21 35 32 28 C39 23 43 25 47 29 L47 56 L2 56 Z" fill="url(#y2k-pin-b-horizon)"/>
+          <path d="M4 38 C16 44 33 43 44 34 L44 56 L4 56 Z" fill="#e0f2fe" fill-opacity="0.52"/>
+          <ellipse cx="18.5" cy="15.5" rx="12" ry="9.5" fill="url(#y2k-pin-b-puff)"/>
+          <path d="M11.5 19 C11.5 11.5 17 7 24.5 7 C20 9.8 16.5 14 15.5 20.5 C14.5 22.8 11.5 22 11.5 19 Z" fill="#ffffff" fill-opacity="0.95"/>
+          <circle cx="35.5" cy="14" r="2.2" fill="#ffffff" fill-opacity="0.88"/>
+        </g>
+        <path d="M24 3 C37.2 3 44.5 12.2 44.5 23.4 C44.5 35.2 30.8 44.6 24 54.5 C17.2 44.6 3.5 35.2 3.5 23.4 C3.5 12.2 10.8 3 24 3 Z"
+          fill="none" stroke="url(#y2k-pin-b-rim)" stroke-width="1.8"/>
+        <text x="24" y="29" text-anchor="middle" fill="#0b2266"
+          font-family="'Space Grotesk', system-ui, sans-serif"
+          font-size="16.5" font-weight="800"
+          style="paint-order: stroke; stroke: rgba(255, 255, 255, 0.94); stroke-width: 2.8px; stroke-linejoin: round;">B</text>
+      </svg>
+    `;
+  }
+
   return wrapper;
 }
 
+/** Mini inflated 3D glossy chrome-cobalt metallic orb for loop turnaround point (↺) */
 function createTurnaroundElement(): HTMLDivElement {
   const wrapper = document.createElement('div');
   wrapper.setAttribute('data-testid', 'turnaround-marker');
+  wrapper.className = 'group select-none';
   wrapper.title = 'Punkt nawrotu pętli';
   wrapper.innerHTML = `
-    <div style="
-      width: 26px;
-      height: 26px;
-      border-radius: 9999px;
-      background: #4f46e5;
-      border: 2.5px solid #ffffff;
-      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.35);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: #ffffff;
-      font-weight: 800;
-      font-size: 13px;
-      line-height: 1;
-      font-family: system-ui, -apple-system, sans-serif;
-    ">↺</div>
+    <svg viewBox="0 0 34 34" width="30" height="30" aria-hidden="true"
+      class="block transition-transform duration-200 group-hover:scale-110"
+      style="filter: drop-shadow(0 4px 8px rgba(7, 22, 72, 0.42));">
+      <defs>
+        <radialGradient id="y2k-pin-t-orb" cx="0.34" cy="0.28" r="0.72">
+          <stop offset="0%" stop-color="#ffffff"/>
+          <stop offset="28%" stop-color="#93c5fd"/>
+          <stop offset="62%" stop-color="#2563eb"/>
+          <stop offset="88%" stop-color="#0b2266"/>
+          <stop offset="100%" stop-color="#bae6fd"/>
+        </radialGradient>
+      </defs>
+      <circle cx="17" cy="17" r="14" fill="url(#y2k-pin-t-orb)" stroke="#ffffff" stroke-width="2"/>
+      <path d="M9.5 14.5 C10 9.5 14 7 18.8 7.5 C15.2 9.5 12.8 11.8 11.8 15.8 C11 17 9.4 16.2 9.5 14.5 Z"
+        fill="#ffffff" fill-opacity="0.88"/>
+      <text x="17" y="22" text-anchor="middle" fill="#ffffff"
+        font-family="'Space Grotesk', system-ui, sans-serif"
+        font-size="14" font-weight="800"
+        style="paint-order: stroke; stroke: rgba(7, 22, 72, 0.65); stroke-width: 2px;">↺</text>
+    </svg>
   `;
   return wrapper;
 }
@@ -186,14 +284,16 @@ export function MapView({
           },
         ],
       });
-      selectedSrc.setData(buildSurfaceSegmentsGeoJson(selected) as unknown as GeoJSON.FeatureCollection);
+      selectedSrc.setData(
+        buildSurfaceSegmentsGeoJson(selected) as unknown as GeoJSON.FeatureCollection,
+      );
     } else {
       selectedBaseSrc.setData(EMPTY_FC);
       selectedSrc.setData(EMPTY_FC);
     }
   };
 
-  // Initialize MapLibre GL map
+  // Initialize MapLibre GL map (OpenFreeMap Liberty tiles & route segment colors 100% untouched)
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -213,7 +313,7 @@ export function MapView({
       styleReadyRef.current = true;
 
       if (!map.getSource('unselected-routes')) {
-        // 1. Unselected route variants (clickable)
+        // 1. Unselected route variants (clickable with wide hitbox)
         map.addSource('unselected-routes', {
           type: 'geojson',
           data: EMPTY_FC,
@@ -332,7 +432,7 @@ export function MapView({
           },
         });
 
-        // 3. Elevation chart hover point marker
+        // 3. Elevation chart hover point marker (glossy cobalt-chrome orb)
         map.addSource('hover-point', {
           type: 'geojson',
           data: EMPTY_FC,
@@ -343,9 +443,9 @@ export function MapView({
           type: 'circle',
           source: 'hover-point',
           paint: {
-            'circle-radius': 11,
-            'circle-color': '#10b981',
-            'circle-opacity': 0.25,
+            'circle-radius': 13,
+            'circle-color': '#60a5fa',
+            'circle-opacity': 0.32,
           },
         });
 
@@ -354,14 +454,14 @@ export function MapView({
           type: 'circle',
           source: 'hover-point',
           paint: {
-            'circle-radius': 6,
-            'circle-color': '#059669',
+            'circle-radius': 6.5,
+            'circle-color': '#2563eb',
             'circle-stroke-color': '#ffffff',
             'circle-stroke-width': 2.5,
           },
         });
 
-        // 4. User GPS dot
+        // 4. User GPS dot (chrome-cobalt glow)
         map.addSource('user-gps', {
           type: 'geojson',
           data: EMPTY_FC,
@@ -372,9 +472,9 @@ export function MapView({
           type: 'circle',
           source: 'user-gps',
           paint: {
-            'circle-radius': 14,
-            'circle-color': '#2563eb',
-            'circle-opacity': 0.2,
+            'circle-radius': 15,
+            'circle-color': '#3b82f6',
+            'circle-opacity': 0.28,
           },
         });
 
@@ -383,8 +483,8 @@ export function MapView({
           type: 'circle',
           source: 'user-gps',
           paint: {
-            'circle-radius': 6,
-            'circle-color': '#2563eb',
+            'circle-radius': 6.5,
+            'circle-color': '#1d4ed8',
             'circle-stroke-color': '#ffffff',
             'circle-stroke-width': 2.5,
           },
@@ -452,7 +552,11 @@ export function MapView({
     map.on('click', (e) => {
       // Unified click handling: when NOT explicitly picking a pin via "Z mapy", check wide
       // hitbox first so clicking near an unselected variant switches routes instead of moving pins.
-      if (!activePinModeRef.current && styleReadyRef.current && map.getLayer('unselected-routes-hitbox')) {
+      if (
+        !activePinModeRef.current &&
+        styleReadyRef.current &&
+        map.getLayer('unselected-routes-hitbox')
+      ) {
         const bbox: [maplibregl.PointLike, maplibregl.PointLike] = [
           [e.point.x - 10, e.point.y - 10],
           [e.point.x + 10, e.point.y + 10],
@@ -510,7 +614,7 @@ export function MapView({
     }
   }, [regionBbox, start, target]);
 
-  // Sync Start marker
+  // Sync Start inflated 3D chrome balloon teardrop marker (anchored at bottom tip)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -527,8 +631,12 @@ export function MapView({
         : 'Start (przeciągnij, aby przesunąć)';
 
     if (!startMarkerRef.current) {
-      const el = createPinElement('A', '#059669', startTitle);
-      const marker = new maplibregl.Marker({ element: el, draggable: true })
+      const el = createBalloonPinElement('A', startTitle);
+      const marker = new maplibregl.Marker({
+        element: el,
+        draggable: true,
+        anchor: 'bottom',
+      })
         .setLngLat([start.lng, start.lat])
         .addTo(map);
       marker.on('dragend', () => {
@@ -542,7 +650,7 @@ export function MapView({
     }
   }, [start, mode]);
 
-  // Sync Target marker
+  // Sync Target inflated 3D silver-chrome balloon teardrop marker (anchored at bottom tip)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -554,8 +662,12 @@ export function MapView({
     }
 
     if (!targetMarkerRef.current) {
-      const el = createPinElement('B', '#f97316', 'Cel (przeciągnij, aby przesunąć)');
-      const marker = new maplibregl.Marker({ element: el, draggable: true })
+      const el = createBalloonPinElement('B', 'Cel (przeciągnij, aby przesunąć)');
+      const marker = new maplibregl.Marker({
+        element: el,
+        draggable: true,
+        anchor: 'bottom',
+      })
         .setLngLat([target.lng, target.lat])
         .addTo(map);
       marker.on('dragend', () => {
@@ -568,7 +680,7 @@ export function MapView({
     }
   }, [target]);
 
-  // Sync Loop turnaround marker (↺)
+  // Sync Loop turnaround inflated metallic orb marker (↺)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -582,13 +694,14 @@ export function MapView({
     const overlapsTarget =
       target !== null &&
       haversineMeters(turnaroundPoint.lat, turnaroundPoint.lng, target.lat, target.lng) <= 35;
-    const offset: [number, number] = overlapsTarget ? [18, -14] : [0, 0];
+    const offset: [number, number] = overlapsTarget ? [22, -34] : [0, 0];
 
     if (!turnaroundMarkerRef.current) {
       const el = createTurnaroundElement();
       turnaroundMarkerRef.current = new maplibregl.Marker({
         element: el,
         draggable: false,
+        anchor: 'center',
         offset,
       })
         .setLngLat([turnaroundPoint.lng, turnaroundPoint.lat])
@@ -668,7 +781,9 @@ export function MapView({
       : mobileSheetExpandedRef.current
         ? Math.min(220, Math.floor(height * 0.38))
         : 84;
-    let left = isDesktop ? Math.min(456, Math.floor(width * 0.45)) : Math.min(28, Math.floor(width * 0.08));
+    let left = isDesktop
+      ? Math.min(460, Math.floor(width * 0.45))
+      : Math.min(28, Math.floor(width * 0.08));
     let right = isDesktop ? 56 : Math.min(28, Math.floor(width * 0.08));
 
     // Strictly clamp total padding so MapLibre fitBounds never throws on tiny/landscape viewports
@@ -716,7 +831,11 @@ export function MapView({
             },
           ],
         });
-        map.flyTo({ center: [longitude, latitude], zoom: Math.max(map.getZoom(), 13), duration: 700 });
+        map.flyTo({
+          center: [longitude, latitude],
+          zoom: Math.max(map.getZoom(), 13),
+          duration: 700,
+        });
       },
       () => {
         setLocatingUser(false);
@@ -733,10 +852,10 @@ export function MapView({
 
       {/* Active pin mode helper banner */}
       {activePinMode && (
-        <div className="pointer-events-none absolute top-4 left-1/2 z-10 -translate-x-1/2 lg:left-[calc(50%+210px)]">
-          <div className="rounded-full bg-slate-900/90 px-4 py-1.5 text-xs font-semibold text-white shadow-lg backdrop-blur-xs">
+        <div className="pointer-events-none absolute top-4 left-1/2 z-10 -translate-x-1/2 lg:left-[calc(50%+212px)]">
+          <div className="y2k-map-glass rounded-full px-4 py-1.5 text-xs font-semibold text-blue-50">
             Kliknij na mapie, aby ustawić punkt{' '}
-            <span className={activePinMode === 'start' ? 'text-emerald-400' : 'text-orange-400'}>
+            <span className={activePinMode === 'start' ? 'text-sky-300' : 'text-cyan-200'}>
               {activePinMode === 'start'
                 ? mode === 'LOOP'
                   ? 'Start / Meta (A)'
@@ -757,10 +876,10 @@ export function MapView({
           disabled={locatingUser}
           title="Pokaż moją pozycję"
           aria-label="Pokaż moją pozycję"
-          className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-md transition hover:bg-slate-50 hover:text-emerald-700 disabled:opacity-60"
+          className="y2k-map-glass flex h-8 w-8 items-center justify-center rounded-[13px_10px_14px_11px/11px_13px_10px_14px] text-blue-50 transition hover:brightness-115 disabled:opacity-60"
         >
           {locatingUser ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Loader2 className="h-4 w-4 animate-spin text-sky-300" />
           ) : (
             <Crosshair className="h-4 w-4" />
           )}
@@ -772,7 +891,7 @@ export function MapView({
             onClick={() => mapRef.current && fitRoutesInView(mapRef.current, routes)}
             title="Dopasuj widok do trasy"
             aria-label="Dopasuj widok do trasy"
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-md transition hover:bg-slate-50 hover:text-emerald-700"
+            className="y2k-map-glass flex h-8 w-8 items-center justify-center rounded-[11px_14px_10px_13px/13px_11px_14px_10px] text-blue-50 transition hover:brightness-115"
           >
             <Maximize2 className="h-4 w-4" />
           </button>
@@ -783,10 +902,10 @@ export function MapView({
           onClick={() => setLegendOpen((prev) => !prev)}
           title="Legenda nawierzchni"
           aria-label="Pokaż lub ukryj legendę nawierzchni"
-          className={`flex h-8 w-8 items-center justify-center rounded-lg border shadow-md transition ${
+          className={`flex h-8 w-8 items-center justify-center rounded-[14px_11px_13px_10px/10px_14px_11px_13px] transition ${
             legendOpen
-              ? 'border-emerald-500 bg-emerald-600 text-white'
-              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              ? 'y2k-btn-silver text-[#0b2266]'
+              : 'y2k-map-glass text-blue-50 hover:brightness-115'
           }`}
         >
           <Layers className="h-4 w-4" />
@@ -794,18 +913,18 @@ export function MapView({
       </div>
 
       {gpsToast && (
-        <div className="absolute top-32 right-12 z-20 rounded-lg bg-slate-900/90 px-3 py-1.5 text-xs font-medium text-white shadow-lg">
+        <div className="y2k-map-glass absolute top-32 right-12 z-20 rounded-full px-3 py-1.5 text-xs font-semibold text-white">
           {gpsToast}
         </div>
       )}
 
       {/* Compact Surface Legend overlay (aligned with lg: desktop sidebar breakpoint) */}
       {legendOpen && (
-        <div className="pointer-events-auto absolute top-32 right-12 z-10 rounded-xl border border-slate-200/90 bg-white/95 px-3 py-2.5 shadow-lg backdrop-blur-xs lg:top-auto lg:right-2.5 lg:bottom-16">
-          <div className="mb-1.5 text-[10px] font-bold tracking-wider text-slate-500 uppercase">
+        <div className="y2k-map-glass pointer-events-auto absolute top-32 right-12 z-10 rounded-[22px_15px_24px_17px/16px_22px_15px_23px] px-3.5 py-2.5 lg:top-auto lg:right-2.5 lg:bottom-16">
+          <div className="mb-1.5 font-y2k text-[9px] font-bold tracking-[0.14em] text-blue-200 uppercase">
             Nawierzchnia na mapie
           </div>
-          <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-slate-700">
+          <div className="grid grid-cols-2 gap-x-3.5 gap-y-1 text-[11px] text-blue-50">
             {SURFACE_CATEGORY_ORDER.map((cat) => {
               const meta = SURFACE_META[cat];
               return (
@@ -817,7 +936,7 @@ export function MapView({
                     />
                   ) : (
                     <span
-                      className="inline-block h-1.5 w-4 rounded-full"
+                      className="inline-block h-1.5 w-4 rounded-full ring-1 ring-white/50"
                       style={{ backgroundColor: meta.color }}
                     />
                   )}
@@ -830,13 +949,13 @@ export function MapView({
       )}
 
       {/* Guaranteed visible OpenStreetMap (ODbL) attribution pill (lifted above collapsed 68px sheet on <1024px) */}
-      <div className="pointer-events-auto absolute right-2.5 bottom-[calc(68px+max(0.5rem,env(safe-area-inset-bottom)))] z-10 rounded-md bg-white/90 px-2 py-0.5 text-[10px] text-slate-600 shadow-xs backdrop-blur-xs lg:bottom-2">
+      <div className="y2k-map-glass pointer-events-auto absolute right-2.5 bottom-[calc(68px+max(0.5rem,env(safe-area-inset-bottom)))] z-10 rounded-full px-2.5 py-0.5 text-[10px] text-blue-100 lg:bottom-2">
         Dane mapy:{' '}
         <a
           href="https://www.openstreetmap.org/copyright"
           target="_blank"
           rel="noreferrer"
-          className="font-medium text-slate-800 underline decoration-slate-400 hover:text-emerald-700"
+          className="font-semibold text-white underline decoration-blue-300/70 hover:text-sky-200"
         >
           © OpenStreetMap contributors
         </a>{' '}

@@ -274,7 +274,11 @@ export function App() {
           setHistoryEntries(updated);
         }
       } catch (err) {
-        if (controller.signal.aborted || abortRef.current !== controller || (err as Error).name === 'AbortError') {
+        if (
+          controller.signal.aborted ||
+          abortRef.current !== controller ||
+          (err as Error).name === 'AbortError'
+        ) {
           return;
         }
         if (err instanceof ApiError) {
@@ -529,8 +533,8 @@ export function App() {
   );
 
   return (
-    <div className="relative h-dvh w-screen overflow-hidden bg-slate-100">
-      {/* Full-screen MapLibre canvas */}
+    <div className="relative h-dvh w-screen overflow-hidden bg-[#06133a]">
+      {/* Full-screen MapLibre canvas (tiles & route layers 100% untouched) */}
       <div className="absolute inset-0">
         <MapView
           mode={mode}
@@ -553,33 +557,55 @@ export function App() {
         />
       </div>
 
-      {/* Desktop Left Sidebar / Mobile Bottom Sheet */}
+      {/* Desktop Left Sidebar / Mobile Bottom Sheet — Y2K Liquid Chrome + Cobalt Glass */}
       <aside
-        className={`fixed inset-x-0 bottom-0 z-20 flex flex-col rounded-t-2xl border-t border-slate-200/90 bg-slate-50/96 pb-[env(safe-area-inset-bottom)] shadow-2xl backdrop-blur-md transition-[height] duration-300 lg:inset-y-3 lg:right-auto lg:left-3 lg:h-[calc(100dvh-1.5rem)] lg:w-[420px] lg:rounded-2xl lg:border lg:pb-0 ${
+        className={`y2k-sidebar fixed inset-x-0 bottom-0 z-20 flex flex-col overflow-hidden rounded-t-[28px] pb-[env(safe-area-inset-bottom)] transition-[height] duration-300 lg:inset-y-3 lg:right-auto lg:left-3 lg:h-[calc(100dvh-1.5rem)] lg:w-[424px] lg:rounded-[30px_22px_32px_24px/24px_30px_22px_28px] lg:pb-0 ${
           mobileSheetExpanded ? 'h-[72dvh]' : 'h-[68px]'
         }`}
       >
+        {/* Subtle sculptural liquid-chrome reflection ribbon in header background */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 440 96"
+          className="pointer-events-none absolute top-0 left-0 h-24 w-full opacity-35"
+          preserveAspectRatio="none"
+        >
+          <defs>
+            <linearGradient id="y2kHeaderRibbon" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.65" />
+              <stop offset="45%" stopColor="#93c5fd" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="#1d4ed8" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <path
+            d="M-10 0 H450 V34 C355 58 295 8 205 32 C125 54 68 82 -10 56 Z"
+            fill="url(#y2kHeaderRibbon)"
+          />
+        </svg>
+
         {/* Mobile grab handle + toggle */}
         <button
           type="button"
           onClick={() => setMobileSheetExpanded((prev) => !prev)}
-          className="flex w-full items-center justify-between px-4 py-2.5 lg:hidden"
+          className="relative z-10 flex w-full items-center justify-between px-4 py-2.5 lg:hidden"
           aria-label={mobileSheetExpanded ? 'Zwiń panel' : 'Rozwiń panel'}
         >
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-900 text-emerald-400">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-b from-white via-blue-100 to-blue-400 text-[#0b2266] shadow-[0_3px_10px_rgba(37,99,235,0.5)] ring-1 ring-white">
               <Compass className="h-4 w-4" />
             </div>
             <div className="text-left">
-              <div className="text-sm font-bold text-slate-900">RoutePlanner</div>
-              <div className="text-[11px] text-slate-500">
+              <div className="font-y2k y2k-chrome-text text-sm font-extrabold tracking-wide uppercase">
+                RoutePlanner
+              </div>
+              <div className="text-[11px] text-blue-200/85">
                 {selectedRoute
                   ? `Wybrana trasa: ${selectedRoute.distanceKm.toFixed(1).replace('.', ',')} km`
                   : 'Dotknij mapy lub zaplanuj trasę'}
               </div>
             </div>
           </div>
-          <span className="rounded-lg bg-slate-200/80 p-1.5 text-slate-700">
+          <span className="y2k-btn-glass rounded-full p-1.5 text-blue-100">
             {mobileSheetExpanded ? (
               <ChevronDown className="h-4 w-4" />
             ) : (
@@ -589,32 +615,32 @@ export function App() {
         </button>
 
         {/* Desktop Header */}
-        <header className="hidden items-center justify-between border-b border-slate-200/80 bg-white/80 px-4 py-3 lg:flex lg:rounded-t-2xl">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-emerald-400 shadow-xs">
-              <Compass className="h-5 w-5" />
+        <header className="relative z-10 hidden items-center justify-between gap-2 border-b border-blue-200/25 bg-blue-950/25 px-3.5 py-3 lg:flex">
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[14px_10px_15px_11px/11px_14px_10px_15px] bg-gradient-to-b from-white via-sky-100 to-blue-400 text-[#0b2266] shadow-[0_4px_14px_rgba(59,130,246,0.55),inset_0_1px_0_#ffffff] ring-1 ring-white/90">
+              <Compass className="h-4 w-4" />
             </div>
-            <div>
-              <h1 className="text-base font-extrabold tracking-tight text-slate-900 leading-tight">
+            <div className="min-w-0">
+              <h1 className="font-y2k y2k-chrome-text truncate text-[13px] font-extrabold tracking-[0.04em] uppercase leading-tight">
                 RoutePlanner
               </h1>
-              <p className="text-[11px] font-medium text-slate-500">
+              <p className="truncate text-[11px] font-medium text-blue-200/85">
                 {health?.region
                   ? `Region: ${health.region.charAt(0).toUpperCase()}${health.region.slice(1)}`
-                  : 'Planer tras rowerowych i biegowych'}
+                  : 'Planer tras'}
               </p>
             </div>
           </div>
 
           {/* Planner / History tab switcher */}
-          <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+          <div className="y2k-track-liquid inline-flex shrink-0 p-0.5 text-[11px] font-bold">
             <button
               type="button"
               onClick={() => setSidebarTab('planner')}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 transition ${
+              className={`inline-flex items-center gap-1 rounded-full px-2 py-1 transition ${
                 sidebarTab === 'planner'
-                  ? 'bg-white text-slate-900 shadow-2xs'
-                  : 'text-slate-500 hover:text-slate-800'
+                  ? 'bg-gradient-to-b from-white to-blue-100 text-[#0b2266] shadow-xs'
+                  : 'text-blue-200/80 hover:text-white'
               }`}
             >
               <MapIcon className="h-3.5 w-3.5" />
@@ -623,16 +649,16 @@ export function App() {
             <button
               type="button"
               onClick={() => setSidebarTab('history')}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 transition ${
+              className={`inline-flex items-center gap-1 rounded-full px-2 py-1 transition ${
                 sidebarTab === 'history'
-                  ? 'bg-white text-slate-900 shadow-2xs'
-                  : 'text-slate-500 hover:text-slate-800'
+                  ? 'bg-gradient-to-b from-white to-blue-100 text-[#0b2266] shadow-xs'
+                  : 'text-blue-200/80 hover:text-white'
               }`}
             >
               <History className="h-3.5 w-3.5" />
               <span>Historia</span>
               {historyEntries.length > 0 && (
-                <span className="rounded-full bg-emerald-100 px-1.5 text-[10px] font-bold text-emerald-800">
+                <span className="rounded-full bg-blue-600 px-1.5 text-[10px] font-bold tabular-nums text-white">
                   {historyEntries.length}
                 </span>
               )}
@@ -642,14 +668,14 @@ export function App() {
 
         {/* Mobile sub-tabs when expanded */}
         {mobileSheetExpanded && (
-          <div className="flex items-center gap-1 border-b border-slate-200/80 px-4 pb-2 lg:hidden">
+          <div className="relative z-10 flex items-center gap-1.5 border-b border-blue-200/20 px-4 pb-2.5 lg:hidden">
             <button
               type="button"
               onClick={() => setSidebarTab('planner')}
-              className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition ${
+              className={`flex-1 rounded-full py-1.5 text-xs font-bold transition ${
                 sidebarTab === 'planner'
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-slate-100 text-slate-600'
+                  ? 'y2k-btn-silver text-[#0b2266]'
+                  : 'y2k-btn-glass text-blue-100'
               }`}
             >
               Planer trasy
@@ -657,10 +683,10 @@ export function App() {
             <button
               type="button"
               onClick={() => setSidebarTab('history')}
-              className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition ${
+              className={`flex-1 rounded-full py-1.5 text-xs font-bold transition ${
                 sidebarTab === 'history'
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-slate-100 text-slate-600'
+                  ? 'y2k-btn-silver text-[#0b2266]'
+                  : 'y2k-btn-glass text-blue-100'
               }`}
             >
               Ostatnie trasy ({historyEntries.length})
@@ -670,7 +696,7 @@ export function App() {
 
         {/* Scrollable Content */}
         <div
-          className={`custom-scrollbar flex-1 space-y-4 overflow-y-auto px-4 py-4 ${
+          className={`custom-scrollbar relative z-10 flex-1 space-y-4 overflow-y-auto px-4 py-4 ${
             mobileSheetExpanded ? 'block' : 'hidden lg:block'
           }`}
         >
@@ -717,9 +743,9 @@ export function App() {
               {errorMsg && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800"
+                  className="flex items-start gap-2 rounded-[20px_14px_22px_16px/15px_20px_14px_21px] border border-rose-300/55 bg-rose-500/25 px-3.5 py-2.5 text-xs font-medium text-rose-50 shadow-sm"
                 >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
                   <span>{errorMsg}</span>
                 </div>
               )}

@@ -163,16 +163,20 @@ export function RouteForm({
       className="space-y-4"
     >
       {/* Mode tabs: One-way & Loop */}
-      <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Tryb trasy">
+      <div
+        className="y2k-track-liquid grid grid-cols-2 gap-1 p-1"
+        role="tablist"
+        aria-label="Tryb trasy"
+      >
         <button
           type="button"
           role="tab"
           aria-selected={mode === 'ONE_WAY'}
           onClick={() => onModeChange('ONE_WAY')}
-          className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+          className={`rounded-[15px_11px_16px_12px/12px_15px_11px_16px] px-3 py-1.5 font-y2k text-[11px] font-bold tracking-wide transition ${
             mode === 'ONE_WAY'
-              ? 'bg-white text-slate-900 shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
+              ? 'y2k-btn-silver text-[#0b2266]'
+              : 'text-blue-200/85 hover:text-white'
           }`}
         >
           W jedną stronę
@@ -182,10 +186,10 @@ export function RouteForm({
           role="tab"
           aria-selected={mode === 'LOOP'}
           onClick={() => onModeChange('LOOP')}
-          className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+          className={`rounded-[12px_16px_11px_15px/15px_12px_16px_11px] px-3 py-1.5 font-y2k text-[11px] font-bold tracking-wide transition ${
             mode === 'LOOP'
-              ? 'bg-white text-slate-900 shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
+              ? 'y2k-btn-silver text-[#0b2266]'
+              : 'text-blue-200/85 hover:text-white'
           }`}
         >
           Pętla
@@ -198,7 +202,7 @@ export function RouteForm({
           id="route-start-input"
           label={isLoop ? 'Start / Meta' : 'Start'}
           badgeText="A"
-          badgeColorClass="bg-emerald-600"
+          badgeColorClass="bg-gradient-to-b from-sky-200 via-blue-500 to-blue-900 text-white"
           placeholder="Wpisz miejsce lub kliknij mapę..."
           value={start}
           onChange={onStartChange}
@@ -216,9 +220,9 @@ export function RouteForm({
               onClick={onSwapLocations}
               disabled={!start && !target}
               title="Zamień Start i Cel"
-              className="-my-1.5 inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-40"
+              className="y2k-btn-glass -my-1.5 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-blue-100 disabled:opacity-40"
             >
-              <ArrowUpDown className="h-3 w-3" />
+              <ArrowUpDown className="h-3 w-3 text-sky-300" />
               <span>Zamień A ↔ B</span>
             </button>
           </div>
@@ -229,7 +233,7 @@ export function RouteForm({
             id="route-target-input"
             label={isLoop ? 'Cel / Kierunek (opcjonalnie)' : 'Cel'}
             badgeText="B"
-            badgeColorClass="bg-orange-500"
+            badgeColorClass="bg-gradient-to-b from-white via-slate-200 to-indigo-400 text-[#0b2266]"
             placeholder={
               isLoop
                 ? 'Opcjonalnie: wpisz cel lub kierunek pętli...'
@@ -244,16 +248,16 @@ export function RouteForm({
             biasCenter={biasCenter}
           />
           {isLoop && (
-            <p className="mt-1 text-[11px] text-slate-500">
+            <p className="mt-1.5 text-[11px] leading-snug text-blue-200/80">
               Opcjonalnie: zostaw puste, aby wygenerować pętle w różnych kierunkach, lub wskaż cel/kierunek.
             </p>
           )}
         </div>
       </div>
 
-      {/* Activity presets */}
+      {/* Activity presets — puffy organic liquid-chrome tiles */}
       <div>
-        <div className="mb-1.5 text-xs font-semibold tracking-wide text-slate-600 uppercase">
+        <div className="mb-1.5 font-y2k text-[10px] font-bold tracking-[0.14em] text-blue-100/90 uppercase">
           Aktywność
         </div>
         <div className="grid grid-cols-5 gap-1.5">
@@ -266,14 +270,12 @@ export function RouteForm({
                 type="button"
                 onClick={() => onActivityChange(preset.id)}
                 title={preset.shortDesc}
-                className={`flex flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center transition ${
-                  isActive
-                    ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm'
-                    : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                className={`y2k-tile-liquid flex flex-col items-center justify-center gap-1.5 px-1.5 py-2.5 text-center ${
+                  isActive ? 'y2k-tile-active text-white' : 'text-blue-100 hover:text-white'
                 }`}
               >
-                <Icon className="h-4 w-4" />
-                <span className="text-[11px] font-semibold leading-none">{preset.label}</span>
+                <Icon className={`h-4 w-4 ${isActive ? 'drop-shadow-[0_1px_4px_rgba(255,255,255,0.65)]' : 'text-sky-200'}`} />
+                <span className="text-[11px] font-bold leading-none tracking-tight">{preset.label}</span>
               </button>
             );
           })}
@@ -281,11 +283,11 @@ export function RouteForm({
       </div>
 
       {/* Target distance + Tolerance */}
-      <div className="rounded-xl border border-slate-200 bg-white p-3">
+      <div className="y2k-card-liquid p-3.5">
         <div className="flex items-center justify-between gap-2">
           <label
             htmlFor="route-length-input"
-            className="text-xs font-semibold tracking-wide text-slate-600 uppercase"
+            className="font-y2k text-[10px] font-bold tracking-[0.12em] text-blue-100/90 uppercase"
           >
             Docelowy dystans
           </label>
@@ -299,23 +301,23 @@ export function RouteForm({
                 value={lengthDraft}
                 onChange={(e) => handleLengthInput(e.target.value)}
                 onBlur={commitLengthDraft}
-                className="w-20 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 pr-7 text-right text-sm font-bold text-slate-900 tabular-nums focus:border-emerald-500 focus:bg-white focus:outline-none"
+                className="y2k-input w-20 px-2.5 py-1 pr-7 text-right text-sm font-bold text-white tabular-nums"
               />
-              <span className="pointer-events-none absolute right-2 text-xs font-medium text-slate-500">
+              <span className="pointer-events-none absolute right-2 text-xs font-semibold text-blue-200/80">
                 km
               </span>
             </div>
 
-            <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
+            <div className="y2k-track-liquid inline-flex p-0.5 text-xs font-bold">
               {([10, 5] as TolerancePct[]).map((tol) => (
                 <button
                   key={tol}
                   type="button"
                   onClick={() => onTolerancePctChange(tol)}
-                  className={`rounded-md px-2 py-1 transition tabular-nums ${
+                  className={`rounded-full px-2 py-1 transition tabular-nums ${
                     tolerancePct === tol
-                      ? 'bg-white text-emerald-700 shadow-2xs'
-                      : 'text-slate-500 hover:text-slate-800'
+                      ? 'bg-gradient-to-b from-white to-blue-200 text-[#0b2266] shadow-xs'
+                      : 'text-blue-200/80 hover:text-white'
                   }`}
                 >
                   ±{tol}%
@@ -325,7 +327,7 @@ export function RouteForm({
           </div>
         </div>
 
-        <div className="mt-2.5">
+        <div className="mt-3">
           <input
             type="range"
             min={2}
@@ -334,9 +336,9 @@ export function RouteForm({
             value={Math.min(150, Math.max(2, lengthKm))}
             onChange={(e) => onLengthKmChange(Number(e.target.value))}
             aria-label="Suwak docelowego dystansu w kilometrach"
-            className="h-2 w-full cursor-pointer appearance-none rounded-lg bg-slate-200 accent-emerald-600"
+            className="y2k-range w-full cursor-pointer"
           />
-          <div className="mt-1 flex justify-between text-[10px] text-slate-400 tabular-nums">
+          <div className="mt-1.5 flex justify-between text-[10px] font-medium text-blue-200/75 tabular-nums">
             <span>2 km</span>
             <span>50 km</span>
             <span>100 km</span>
@@ -346,33 +348,33 @@ export function RouteForm({
       </div>
 
       {/* Collapsible Surfaces & Roads accordion */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div className="y2k-card-liquid y2k-card-liquid-alt overflow-hidden">
         <button
           type="button"
           onClick={() => setFiltersOpen((prev) => !prev)}
-          className="flex w-full items-center justify-between px-3.5 py-2.5 text-left transition hover:bg-slate-50"
+          className="flex w-full items-center justify-between px-4 py-3 text-left transition hover:bg-white/5"
           aria-expanded={filtersOpen}
         >
           <div className="flex items-center gap-2">
-            <SlidersHorizontal className="h-4 w-4 text-emerald-600" />
-            <span className="text-xs font-semibold tracking-wide text-slate-800 uppercase">
+            <SlidersHorizontal className="h-4 w-4 text-sky-300" />
+            <span className="font-y2k text-[11px] font-bold tracking-[0.11em] text-white uppercase">
               Nawierzchnie i drogi
             </span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+            <span className="rounded-full border border-blue-200/40 bg-blue-950/60 px-2.5 py-0.5 text-[10px] font-bold text-blue-100">
               {surfaceMode === 'STRICT' ? 'Ścisły' : 'Preferuj'}
             </span>
             {filtersOpen ? (
-              <ChevronUp className="h-4 w-4 text-slate-400" />
+              <ChevronUp className="h-4 w-4 text-blue-200" />
             ) : (
-              <ChevronDown className="h-4 w-4 text-slate-400" />
+              <ChevronDown className="h-4 w-4 text-blue-200" />
             )}
           </div>
         </button>
 
         {filtersOpen && (
-          <div className="space-y-3.5 border-t border-slate-100 px-3.5 py-3">
+          <div className="space-y-3.5 border-t border-blue-200/20 px-4 py-3.5">
             {/* 5 Surface rows */}
             <div className="space-y-2">
               {SURFACE_FILTER_ROWS.map((row) => {
@@ -384,28 +386,28 @@ export function RouteForm({
                   >
                     <div className="flex min-w-0 items-center gap-2">
                       <span
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-white/80"
                         style={{ backgroundColor: row.color }}
                       />
-                      <span className="truncate font-medium text-slate-700">{row.label}</span>
+                      <span className="truncate font-medium text-blue-50">{row.label}</span>
                     </div>
 
-                    <div className="inline-flex shrink-0 rounded-lg bg-slate-100 p-0.5">
+                    <div className="y2k-track-liquid inline-flex shrink-0 p-0.5">
                       {SURFACE_PILL_OPTIONS.map((opt) => {
                         const selected = current === opt.value;
                         const activeStyle =
                           opt.value === 'PREFER'
-                            ? 'bg-emerald-600 text-white'
+                            ? 'bg-gradient-to-b from-sky-300 via-blue-500 to-blue-700 text-white shadow-xs'
                             : opt.value === 'AVOID'
-                              ? 'bg-rose-600 text-white'
-                              : 'bg-white text-slate-800 shadow-2xs';
+                              ? 'bg-gradient-to-b from-rose-400 to-rose-700 text-white shadow-xs'
+                              : 'bg-gradient-to-b from-white to-blue-100 text-[#0b2266] shadow-xs';
                         return (
                           <button
                             key={opt.value}
                             type="button"
                             onClick={() => onSurfacePrefChange(row.key, opt.value)}
-                            className={`rounded-md px-2 py-1 text-[11px] font-medium transition ${
-                              selected ? activeStyle : 'text-slate-500 hover:text-slate-800'
+                            className={`rounded-full px-2 py-1 text-[11px] font-semibold transition ${
+                              selected ? activeStyle : 'text-blue-200/80 hover:text-white'
                             }`}
                           >
                             {opt.label}
@@ -419,23 +421,23 @@ export function RouteForm({
             </div>
 
             {/* Surface mode toggle */}
-            <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+            <div className="flex items-center justify-between gap-2 border-t border-blue-200/20 pt-3">
               <div>
-                <div className="text-xs font-semibold text-slate-800">Tryb nawierzchni</div>
-                <div className="text-[11px] text-slate-500">
+                <div className="text-xs font-bold text-white">Tryb nawierzchni</div>
+                <div className="text-[11px] text-blue-200/80">
                   {surfaceMode === 'STRICT'
                     ? 'Twarde wykluczenie niechcianych nawierzchni'
                     : 'Elastyczne dopasowanie do dystansu'}
                 </div>
               </div>
-              <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
+              <div className="y2k-track-liquid inline-flex p-0.5 text-xs font-bold">
                 <button
                   type="button"
                   onClick={() => onSurfaceModeChange('PREFER')}
-                  className={`rounded-md px-2.5 py-1 transition ${
+                  className={`rounded-full px-2.5 py-1 transition ${
                     surfaceMode === 'PREFER'
-                      ? 'bg-white text-slate-900 shadow-2xs'
-                      : 'text-slate-500 hover:text-slate-800'
+                      ? 'bg-gradient-to-b from-white to-blue-100 text-[#0b2266] shadow-xs'
+                      : 'text-blue-200/80 hover:text-white'
                   }`}
                 >
                   Preferuj
@@ -443,10 +445,10 @@ export function RouteForm({
                 <button
                   type="button"
                   onClick={() => onSurfaceModeChange('STRICT')}
-                  className={`rounded-md px-2.5 py-1 transition ${
+                  className={`rounded-full px-2.5 py-1 transition ${
                     surfaceMode === 'STRICT'
-                      ? 'bg-slate-900 text-white shadow-2xs'
-                      : 'text-slate-500 hover:text-slate-800'
+                      ? 'bg-gradient-to-b from-sky-300 via-blue-600 to-blue-900 text-white shadow-xs'
+                      : 'text-blue-200/80 hover:text-white'
                   }`}
                 >
                   Ścisły
@@ -455,12 +457,12 @@ export function RouteForm({
             </div>
 
             {/* Avoid busy roads switch */}
-            <label className="flex cursor-pointer items-center justify-between gap-3 border-t border-slate-100 pt-3">
+            <label className="flex cursor-pointer items-center justify-between gap-3 border-t border-blue-200/20 pt-3">
               <div>
-                <div className="text-xs font-semibold text-slate-800">
+                <div className="text-xs font-bold text-white">
                   Unikaj ruchliwych dróg (DK)
                 </div>
-                <div className="text-[11px] text-slate-500">
+                <div className="text-[11px] text-blue-200/80">
                   Autostrady i ekspresówki są zawsze wyłączone
                 </div>
               </div>
@@ -468,26 +470,26 @@ export function RouteForm({
                 type="checkbox"
                 checked={avoidBusyRoads}
                 onChange={(e) => onAvoidBusyRoadsChange(e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 accent-emerald-600"
+                className="h-4 w-4 rounded border-blue-200/50 accent-sky-400"
               />
             </label>
 
             {/* Elevation preference */}
-            <div className="border-t border-slate-100 pt-3">
-              <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                <Mountain className="h-3.5 w-3.5 text-emerald-600" />
+            <div className="border-t border-blue-200/20 pt-3">
+              <div className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-white">
+                <Mountain className="h-3.5 w-3.5 text-sky-300" />
                 <span>Profil wysokościowy</span>
               </div>
-              <div className="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-0.5 text-xs font-medium">
+              <div className="y2k-track-liquid grid grid-cols-3 gap-1 p-0.5 text-xs font-semibold">
                 {ELEVATION_OPTIONS.map((opt) => (
                   <button
                     key={opt.value}
                     type="button"
                     onClick={() => onElevationPreferenceChange(opt.value)}
-                    className={`rounded-md py-1.5 transition ${
+                    className={`rounded-full py-1.5 transition ${
                       elevationPreference === opt.value
-                        ? 'bg-white font-semibold text-emerald-700 shadow-2xs'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-gradient-to-b from-white to-blue-100 font-bold text-[#0b2266] shadow-xs'
+                        : 'text-blue-200/80 hover:text-white'
                     }`}
                   >
                     {opt.label}
@@ -499,12 +501,12 @@ export function RouteForm({
         )}
       </div>
 
-      {/* Action buttons */}
+      {/* Action buttons — glossy 3D liquid-chrome CTA + silver-chrome shuffle */}
       <div className="flex items-center gap-2">
         <button
           type="submit"
           disabled={!canSubmit}
-          className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500"
+          className="y2k-cta-chrome inline-flex flex-1 items-center justify-center gap-2 px-4 py-3 font-y2k text-xs font-extrabold tracking-wider text-white uppercase focus:outline-none focus:ring-2 focus:ring-white/60 disabled:cursor-not-allowed disabled:text-blue-200/60"
         >
           {isLoading ? (
             <>
@@ -512,7 +514,9 @@ export function RouteForm({
               <span>Wyznaczanie trasy...</span>
             </>
           ) : (
-            <span>Wyznacz trasę</span>
+            <span className="relative z-10 drop-shadow-[0_1px_4px_rgba(6,19,61,0.5)]">
+              Wyznacz trasę
+            </span>
           )}
         </button>
 
@@ -522,9 +526,9 @@ export function RouteForm({
             onClick={onShuffleVariants}
             disabled={!canSubmit}
             title="Losuj inne warianty trasy (nowy seed)"
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-xs font-semibold text-slate-700 shadow-xs transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="y2k-btn-silver inline-flex items-center justify-center gap-1.5 px-3.5 py-3 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-45"
           >
-            <Shuffle className="h-4 w-4 text-emerald-600" />
+            <Shuffle className="h-4 w-4 text-blue-700" />
             <span className="hidden sm:inline">Inne warianty</span>
           </button>
         )}
