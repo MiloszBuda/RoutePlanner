@@ -114,23 +114,25 @@ cp infra/.env.oracle.example infra/.env.oracle
 nano infra/.env.oracle
 ```
 
-### Option A — Quick Start with Podkarpackie (~150 MB, boots in ~1–2 min)
-Set in `infra/.env.oracle`:
-```env
-API_DOMAIN=routeplanner-api.duckdns.org
-OSM_REGION=podkarpackie
-AUTO_DOWNLOAD_OSM=true
-BACKEND_JAVA_OPTS=-Xms1g -Xmx6g
-CORS_ALLOWED_ORIGINS=*
-```
-
-### Option B — Full Poland (~1.8 GB, first-boot import ~10–20 min)
-Set in `infra/.env.oracle` (recommended on a 16–24 GB RAM A1.Flex VM):
+### Option A — Full Poland (Default, ~1.9–2.1 GB, first-boot import ~10–15 min)
+Recommended on a 12–24 GB RAM A1.Flex VM using memory-mapped graph storage (`DATA_ACCESS=MMAP`):
 ```env
 API_DOMAIN=routeplanner-api.duckdns.org
 OSM_REGION=poland
 AUTO_DOWNLOAD_OSM=true
-BACKEND_JAVA_OPTS=-Xms2g -Xmx10g
+DATA_ACCESS=MMAP
+BACKEND_JAVA_OPTS=-Xms2g -Xmx8g
+CORS_ALLOWED_ORIGINS=*
+```
+
+### Option B — Quick Regional Test with Podkarpackie (~150 MB, boots in ~1–2 min)
+If you want to verify DNS/TLS/Vercel end-to-end before importing all of Poland, set in `infra/.env.oracle`:
+```env
+API_DOMAIN=routeplanner-api.duckdns.org
+OSM_REGION=podkarpackie
+AUTO_DOWNLOAD_OSM=true
+DATA_ACCESS=MMAP
+BACKEND_JAVA_OPTS=-Xms1g -Xmx4g
 CORS_ALLOWED_ORIGINS=*
 ```
 
@@ -153,16 +155,16 @@ Expected response (HTTP 200):
 ```json
 {
   "status": "ok",
-  "region": "podkarpackie",
-  "osmFile": "podkarpackie-latest.osm.pbf",
-  "bbox": { "minLat": ..., "minLng": ..., "maxLat": ..., "maxLng": ... },
+  "region": "poland",
+  "osmFile": "poland-latest.osm.pbf",
+  "bbox": { "minLat": 49.0, "minLng": 14.1, "maxLat": 54.9, "maxLng": 24.2 },
   "profiles": ["bike", "mtb", "foot"],
   "elevationEnabled": true
 }
 ```
 
 > [!TIP]
-> On a full `poland` first boot, download + import takes ~10–20 minutes, which exceeds Docker's 5-minute `start_period`—the container may briefly show `(unhealthy)` while importing and automatically turn `(healthy)` once GraphHopper finishes loading. Subsequent restarts load from `data/graph-cache/poland` in seconds.
+> On a full `poland` first boot, download + import takes ~10–15 minutes (covered by the 15-minute `start_period: 900s` healthcheck). With `DATA_ACCESS=MMAP`, subsequent restarts map `data/graph-cache/poland` directly from SSD in seconds.
 
 ---
 

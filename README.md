@@ -2,8 +2,8 @@
 
 A progressive web application (PWA) for planning cycling, running, and walking routes in Poland with target distance control, surface and road-class preferences, busy-road avoidance, elevation profile filtering, and non-overlapping loop generation.
 
-> **Project Status — Phase 1 (`ONE_WAY`) + Phase 2 (`LOOP`)**
-> RoutePlanner supports both **one-way routes (`ONE_WAY`: A → B)** and **non-overlapping loops (`LOOP`)** using OpenStreetMap data for the **Podkarpackie** voivodeship (configurable to all of Poland). Key features include target distance control (±5% / ±10%), 5 activity presets, `PREFER / STRICT` surface filtering, busy-road avoidance, 3D SRTM elevation profiles (`ANY / FLAT / HILLY`), backtracking control, Top 3 diverse route variants, client-side GPX 1.1 export, `localStorage` route history, and shareable URLs. See [docs/PLAN.md](docs/PLAN.md) for the full architecture and algorithm design.
+> **Project Status — Nationwide Poland (`poland`) | Phase 1 (`ONE_WAY`) + Phase 2 (`LOOP`)**
+> RoutePlanner supports both **one-way routes (`ONE_WAY`: A → B)** and **non-overlapping loops (`LOOP`)** across **all of Poland (`poland-latest.osm.pbf`)** by default, backed by memory-mapped GraphHopper storage (`DATA_ACCESS=MMAP`) for lean RAM usage. A lightweight regional extract (`REGION=podkarpackie`, ~150 MB) remains supported for fast local development and integration tests. Key features include target distance control (±5% / ±10%), 5 activity presets, `PREFER / STRICT` surface filtering, busy-road avoidance, 3D SRTM elevation profiles (`ANY / FLAT / HILLY`), backtracking control, Top 3 diverse route variants, client-side GPX 1.1 export, `localStorage` route history, and shareable URLs. See [docs/PLAN.md](docs/PLAN.md) for the full architecture and algorithm design.
 
 ---
 
@@ -33,7 +33,7 @@ A progressive web application (PWA) for planning cycling, running, and walking r
 
 ---
 
-## 1. Download OSM Data (Podkarpackie)
+## 1. Download OSM Data (Poland — Default)
 
 Before the first run, download the Geofabrik OSM extract into `data/osm/` (the `data/` directory is gitignored):
 
@@ -47,18 +47,19 @@ Before the first run, download the Geofabrik OSM extract into `data/osm/` (the `
 ./infra/scripts/download-data.sh
 ```
 
-By default, this downloads `data/osm/podkarpackie-latest.osm.pbf` (~150 MB). Existing files are skipped unless `-Force` (PowerShell) or `--force` (Bash) is passed.
+By default, this downloads **all of Poland**: `data/osm/poland-latest.osm.pbf` (~1.9–2.1 GB). Existing files are skipped unless `-Force` (PowerShell) or `--force` (Bash) is passed.
 
-### Switching to All of Poland (or Another Voivodeship)
+### Lightweight Regional Extract (Podkarpackie — Fast Dev & Tests)
+For rapid local iteration or running the fast backend integration test suite, download the smaller Podkarpackie extract (~150 MB, ~1 min graph import):
 ```powershell
 # PowerShell
-.\infra\scripts\download-data.ps1 -Region poland
+.\infra\scripts\download-data.ps1 -Region podkarpackie
 ```
 ```bash
 # Bash
-./infra/scripts/download-data.sh --region poland
+./infra/scripts/download-data.sh --region podkarpackie
 ```
-Then point `OSM_PBF_PATH` to `data/osm/poland-latest.osm.pbf` (or set `OSM_REGION=poland` for Docker Compose) and clear `data/graph-cache` so GraphHopper rebuilds the graph for the new extract.
+Then run the backend with `REGION=podkarpackie` (or set `OSM_REGION=podkarpackie` for Docker Compose). Each region maintains its own graph cache under `data/graph-cache/<region>`.
 
 ---
 
@@ -74,17 +75,19 @@ gradle --no-daemon run
 *(On Linux/macOS, or when using the Gradle wrapper: `./gradlew run`. Setting `GRADLE_OPTS` avoids IPv6 socket issues in Gradle on Windows with Java 25.)*
 
 The backend listens on `http://localhost:8080`.
-On first startup, GraphHopper imports the OSM extract and prepares Landmarks in `data/graph-cache` (~15–60 s for Podkarpackie); subsequent starts load the cache in a few seconds.
+On first startup, GraphHopper imports the OSM extract and prepares Landmarks in `data/graph-cache/<region>` (~10–15 min for full Poland, or ~15–60 s for `REGION=podkarpackie`); subsequent starts map the cache directly from SSD via `MMAP` in seconds.
 
 #### Backend Environment Variables
 | Variable | Default | Description |
 | --- | --- | --- |
 | `PORT` | `8080` | HTTP server port |
-| `REGION` | `podkarpackie` | Active OSM region identifier (used for `/api/health` and default paths) |
+| `REGION` | `poland` | Active OSM region identifier (`poland` or any Polish voivodeship such as `podkarpackie`) |
 | `OSM_PBF_PATH` | `../data/osm/<region>-latest.osm.pbf` | Path to the `.osm.pbf` extract |
 | `AUTO_DOWNLOAD_OSM` | `true` *(Docker)* | Automatically downloads the Geofabrik PBF on first container boot if missing |
 | `GRAPH_CACHE_DIR` | `../data/graph-cache/<region>` | Per-region GraphHopper graph cache directory |
 | `ELEVATION_CACHE_DIR` | `../data/elevation` | Local DEM elevation tile cache directory |
+| `DATA_ACCESS` | `MMAP` | GraphHopper storage engine (`MMAP` memory-mapped SSD via OS page cache, or `RAM_STORE`) |
+| `LM_PREP_THREADS` | `min(4, CPUs)` | Threads used for Landmarks preparation (capped to prevent peak RAM spikes during import) |
 | `CORS_ALLOWED_ORIGINS` | `*` | Comma-separated allowed CORS origins (e.g. `https://routeplanner.vercel.app`) |
 
 #### API Examples
@@ -147,11 +150,13 @@ Open `http://localhost:5173` (Vite proxies `/api/*` requests to `http://localhos
 
 ## 3. Running with Docker Compose
 
-After downloading `data/osm/podkarpackie-latest.osm.pbf`:
+Start the full stack (defaults to `OSM_REGION=poland`, `DATA_ACCESS=MMAP`, and `BACKEND_JAVA_OPTS="-Xms1g -Xmx6g"`; the backend container automatically downloads `poland-latest.osm.pbf` if not already present in `data/osm/`):
 
 ```powershell
 docker compose -f infra/docker-compose.yml up --build
 ```
+
+*(For a quick regional test instead, set `OSM_REGION=podkarpackie` and `BACKEND_JAVA_OPTS="-Xms512m -Xmx2g"`.)*
 
 - Web app (Caddy serving the built PWA + proxying `/api/*`): `http://localhost`
 - Direct backend API health endpoint: `http://localhost:8080/api/health`
@@ -162,7 +167,8 @@ Browser **Geolocation API** ("My GPS") requires HTTPS in production. Configure y
 ```env
 SITE_ADDRESS=your-domain.example
 OSM_REGION=poland
-BACKEND_JAVA_OPTS=-Xms2g -Xmx6g
+DATA_ACCESS=MMAP
+BACKEND_JAVA_OPTS=-Xms2g -Xmx8g
 ```
 
 Then start the stack:

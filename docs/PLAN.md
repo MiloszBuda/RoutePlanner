@@ -1,9 +1,10 @@
 # RoutePlanner — Architecture, Algorithms & Implementation Plan
 
 > [!NOTE]
-> **Implementation Status — Phase 1 (`ONE_WAY`) Complete, Phase 2 (`LOOP`) In Progress:**
-> - **Phase 1 (`ONE_WAY`: A → B)** — Delivered end-to-end on Podkarpackie OSM data (target distance ±5% / ±10%, 5 activity presets, `PREFER / STRICT` surface and busy-road filters, 3D SRTM elevation profiles with `ANY / FLAT / HILLY`, backtracking control, Top 3 diverse variants, GPX 1.1 export, MapLibre surface-colored map + synchronized elevation chart, `localStorage` history, and shareable URLs).
-> - **Phase 2 (`LOOP`: non-overlapping loops)** — Implements all 3 loop sub-modes (`VIA_TARGET`, `DIRECTION_ONLY`, `FREE_LOOP`), O(1) `BitSet`-backed `CorridorPenaltyWeighting` (~40 m corridor around the outbound leg with LM-admissible penalty multiplier), adaptive exemption radius `min(500 m, max(100 m, 0.08 × L))`, `overlapPct` (0–100%), `turnaroundPoint`, and `TARGET_USED_AS_DIRECTION` / `HIGH_OVERLAP` warnings.
+> **Implementation Status — Phase 1 (`ONE_WAY`), Phase 2 (`LOOP`), and Nationwide Poland (`poland`) Expansion:**
+> - **Phase 1 (`ONE_WAY`: A → B)** — Complete (target distance ±5% / ±10%, 5 activity presets, `PREFER / STRICT` surface and busy-road filters, 3D SRTM elevation profiles with `ANY / FLAT / HILLY`, backtracking control, Top 3 diverse variants, GPX 1.1 export, MapLibre surface-colored map + synchronized elevation chart, `localStorage` history, and shareable URLs).
+> - **Phase 2 (`LOOP`: non-overlapping loops)** — Complete (all 3 loop sub-modes `VIA_TARGET`, `DIRECTION_ONLY`, `FREE_LOOP`, O(1) `BitSet`-backed `CorridorPenaltyWeighting` with adaptive exemption radius `min(500 m, max(100 m, 0.08 × L))`, `overlapPct`, `turnaroundPoint`, and `TARGET_USED_AS_DIRECTION` / `HIGH_OVERLAP` warnings).
+> - **Phase 3 (Nationwide Poland + Cloud Deployment)** — Default dataset switched to full **Poland (`poland-latest.osm.pbf`)** using memory-mapped GraphHopper storage (`DATA_ACCESS=MMAP`) and bounded `LM_PREP_THREADS` for lean RAM usage, alongside Oracle Cloud ARM64 + Vercel deployment configs. `REGION=podkarpackie` remains supported for fast local development and automated JUnit integration tests.
 
 Finalized architectural specification following design review.
 
@@ -30,14 +31,14 @@ Finalized architectural specification following design review.
 | **Backend + Routing** | **Kotlin (JVM 21 target) + Javalin 6 (Gradle)** with embedded **`graphhopper-core`** (single JVM process) | Zero HTTP serialization overhead between generator and routing engine, lower RAM footprint (1 JVM instead of 2 runtimes), direct access to `Graph` and `EdgeIteratorState` for O(1) `BitSet` corridor penalties. |
 | **Frontend** | **React + TypeScript + Vite + Tailwind CSS + Vite PWA** | Fast responsive UI (desktop left sidebar / mobile bottom sheet), installable PWA; end-user UI copy is in Polish. |
 | **Map & Charts** | **MapLibre GL JS + OpenFreeMap** (free vector tiles, no API key) + lightweight custom SVG elevation chart | Free vector tiles, straightforward per-segment surface coloring, smooth hover synchronization between elevation chart and map cursor. |
-| **Map Data** | **Geofabrik OSM `.osm.pbf`** (dev: **Podkarpackie**, prod: **Poland**) + **SRTM / Copernicus DEM 30m** | Rich road/surface tagging (`surface`, `tracktype`, `road_class`, `cycleway`, `max_speed`) plus accurate 3D elevation profiles. |
+| **Map Data** | **Geofabrik OSM `.osm.pbf`** (default: **Poland**, lightweight dev/test: **Podkarpackie**) + **SRTM / Copernicus DEM 30m** | Rich road/surface tagging (`surface`, `tracktype`, `road_class`, `cycleway`, `max_speed`) plus accurate 3D elevation profiles; `DATA_ACCESS=MMAP` keeps JVM heap lean. |
 | **Geocoding** | **Public Photon (`photon.komoot.io`)** via backend proxy + LRU cache | Polish place autocomplete behind `GeocodingProvider` with 0 MB extra search-index RAM. |
 | **Database** | **None in MVP** (`localStorage` + URL state); optional PostgreSQL + PostGIS in v2 | Keeps initial deployment and operations minimal. |
 | **Infra & Deploy** | **Docker Compose** (local dev + VPS prod) + **Caddy** (automatic HTTPS) | Browser Geolocation API requires HTTPS in production. |
 
 ### Resource Estimates (RAM / Disk)
-- **Dev (Podkarpackie ~150 MB `.osm.pbf`):** initial import ~15–60 s, JVM runtime ~**1–1.5 GB RAM**.
-- **Prod (All of Poland ~1.8 GB `.osm.pbf`, 3 profiles + LM + DEM):** initial import ~10–20 min (one-time per map refresh), JVM runtime ~**5–7 GB RAM** → fits comfortably on a budget **8 GB RAM VPS** (e.g., Hetzner CX32 / CPX31).
+- **Full Poland (Default, ~1.9–2.1 GB `.osm.pbf`, 3 profiles + LM + DEM + `DATA_ACCESS=MMAP`):** initial import ~10–15 min (one-time per map refresh, `LM_PREP_THREADS` capped at `min(4, CPUs)` to limit peak memory), steady runtime with `MMAP` keeps JVM heap lean (`-Xms1g -Xmx6g` locally or `-Xms2g -Xmx8g` on Oracle ARM64) while the OS page cache serves graph pages from SSD → fits comfortably on an 8–16 GB RAM machine or Oracle Cloud Always Free A1.Flex (12–24 GB RAM).
+- **Regional Dev/Test (`REGION=podkarpackie`, ~150 MB `.osm.pbf`):** initial import ~15–60 s, JVM runtime ~**1–1.5 GB RAM** — ideal for rapid local iteration and fast CI/integration tests.
 
 ---
 
@@ -222,11 +223,12 @@ RoutePlanner/
 - Frontend: Full-screen MapLibre map (OpenFreeMap + ODbL attribution), click/search/GPS Start & Target selection, surface-colored route segments, clickable Top 3 variant cards, interactive synchronized SVG elevation chart, GPX 1.1 export, `localStorage` history, shareable URLs, and PWA manifest.
 - **Verification:** Full unit test suites + real Podkarpackie integration & browser E2E QA (zero `MOTORWAY`/`TRUNK`, < 1 s routing latency, 3D elevation profiles, deterministic URL reloads).
 
-### Phase 2 — Non-Overlapping Loops (`LOOP`) *(In Progress)*
-- Backend: `CorridorPenaltyWeighting` (`BitSet` O(1) ~40 m corridor + adaptive exemption radius), `LoopGenerator` supporting `VIA_TARGET`, `DIRECTION_ONLY`, and `FREE_LOOP`, independent leg spur trimming, strictly contiguous merged segments, honest `overlapPct` (0–100%), `turnaroundPoint`, and `TARGET_USED_AS_DIRECTION` / `HIGH_OVERLAP` warnings.
-- Frontend: Enabled Loop mode tab, optional Target/Direction input, loop mode summary banner, color-coded overlap % badge, turnaround pin on map, loop-aware URL/history/GPX export.
-- **Verification:** Unit + Podkarpackie loop integration tests (Wisłok bridges, Rzeszów→Łańcut `DIRECTION_ONLY`, 20 km & 4 km `FREE_LOOP`, rural forest continuity, `STRICT` surface check) and full browser E2E QA.
+### Phase 2 — Non-Overlapping Loops (`LOOP`) *(Complete)*
+- Backend: `CorridorPenaltyWeighting` (`BitSet` O(1) ~40 m corridor + adaptive exemption radius), `LoopGenerator` supporting `VIA_TARGET`, `DIRECTION_ONLY`, and `FREE_LOOP`, independent leg spur trimming, synthetic turnaround-tail peeling, strictly contiguous merged segments, honest `overlapPct` (0–100%), `turnaroundPoint`, and `TARGET_USED_AS_DIRECTION` / `HIGH_OVERLAP` warnings.
+- Frontend: Enabled Loop mode tab, optional Target/Direction input, loop mode summary banner, color-coded overlap % badge, turnaround pin on map, loop-aware URL/history/GPX export, plus Y2K Liquid Chrome UI restyle with 3D balloon markers.
+- **Verification:** Full unit + Podkarpackie loop integration suites and live browser E2E QA across all loop modes.
 
-### Phase 3 — Production Rollout (All of Poland + VPS) *(Planned)*
-- Switch dataset to `poland-latest.osm.pbf` via `download-data.sh --region poland`, benchmark import time and JVM memory (< 7 GB RAM on 8 GB VPS).
-- Production Caddy HTTPS configuration (for browser Geolocation API), API rate limiting, and structured telemetry for calibrating weights on hard edge cases.
+### Phase 3 — Nationwide Poland (`poland`) & Cloud Rollout *(Active)*
+- Default dataset switched to `poland-latest.osm.pbf` across backend, frontend (`Region: Polska`, Poland-centered initial map view), download scripts, and Docker Compose, with `DATA_ACCESS=MMAP` and capped `LM_PREP_THREADS` for memory-efficient imports and fast SSD-backed restarts.
+- `REGION=podkarpackie` retained for fast local dev and JUnit regression tests.
+- Oracle Cloud Always Free (ARM64 Ampere A1 + Caddy automatic HTTPS + `CORS_ALLOWED_ORIGINS`) and Vercel PWA (`VITE_API_BASE_URL` + `vercel.json`) production deployment setup documented in [DEPLOY_ORACLE_VERCEL.md](DEPLOY_ORACLE_VERCEL.md).

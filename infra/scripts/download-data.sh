@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Pobiera wyciąg OSM (.osm.pbf) z Geofabrik do katalogu data/osm/.
-# Użycie:
-#   ./infra/scripts/download-data.sh [--region podkarpackie|poland|<województwo>] [--force]
-#   ./infra/scripts/download-data.sh [podkarpackie|poland] [--force]
+# Downloads an OSM extract (.osm.pbf) from Geofabrik into data/osm/.
+# Usage:
+#   ./infra/scripts/download-data.sh [--region poland|podkarpackie|<voivodeship>] [--force]
+#   ./infra/scripts/download-data.sh [poland|podkarpackie] [--force]
 
-REGION="podkarpackie"
+REGION="poland"
 FORCE=false
 
 while [[ $# -gt 0 ]]; do
@@ -24,7 +24,7 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     --help|-h)
-      echo "Użycie: $0 [--region podkarpackie|poland|<województwo>] [--force]"
+      echo "Usage: $0 [--region poland|podkarpackie|<voivodeship>] [--force]"
       exit 0
       ;;
     -*)

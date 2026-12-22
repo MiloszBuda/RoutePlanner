@@ -5,9 +5,9 @@ set -euo pipefail
 # Optionally downloads the configured Geofabrik OSM extract on first boot
 # (atomically via .part -> mv) before launching the JVM server.
 
-REGION_KEY="$(echo "${REGION:-podkarpackie}" | tr '[:upper:]' '[:lower:]' | xargs)"
+REGION_KEY="$(echo "${REGION:-poland}" | tr '[:upper:]' '[:lower:]' | xargs)"
 if [[ -z "$REGION_KEY" ]]; then
-  REGION_KEY="podkarpackie"
+  REGION_KEY="poland"
 fi
 
 OSM_PATH="${OSM_PBF_PATH:-/app/data/osm/${REGION_KEY}-latest.osm.pbf}"

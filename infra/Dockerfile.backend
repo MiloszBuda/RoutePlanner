@@ -38,20 +38,21 @@ RUN sed -i 's/\r$//' /app/entrypoint.sh \
     && mkdir -p /app/data/osm /app/data/graph-cache /app/data/elevation
 
 ENV PORT=8080 \
-    REGION=podkarpackie \
-    OSM_PBF_PATH=/app/data/osm/podkarpackie-latest.osm.pbf \
+    REGION=poland \
+    OSM_PBF_PATH=/app/data/osm/poland-latest.osm.pbf \
     AUTO_DOWNLOAD_OSM=true \
-    GRAPH_CACHE_DIR=/app/data/graph-cache/podkarpackie \
+    GRAPH_CACHE_DIR=/app/data/graph-cache/poland \
     ELEVATION_CACHE_DIR=/app/data/elevation \
+    DATA_ACCESS=MMAP \
     CORS_ALLOWED_ORIGINS=* \
-    JAVA_OPTS="-Xms512m -Xmx2g"
+    JAVA_OPTS="-Xms1g -Xmx6g"
 
 EXPOSE 8080
 
 VOLUME ["/app/data"]
 
-# Generous start-period to accommodate first-boot OSM download and GraphHopper import
-HEALTHCHECK --interval=15s --timeout=5s --start-period=300s --retries=10 \
+# Generous start-period to accommodate first-boot Poland OSM download and GraphHopper import (~10-15 min)
+HEALTHCHECK --interval=15s --timeout=5s --start-period=900s --retries=10 \
     CMD curl -fsS "http://localhost:${PORT}/api/health" || exit 1
 
 ENTRYPOINT ["/app/entrypoint.sh"]

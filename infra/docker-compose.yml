@@ -8,11 +8,12 @@ services:
     container_name: routeplanner-backend
     environment:
       PORT: "8080"
-      REGION: "${OSM_REGION:-podkarpackie}"
-      OSM_PBF_PATH: "/app/data/osm/${OSM_REGION:-podkarpackie}-latest.osm.pbf"
-      GRAPH_CACHE_DIR: "/app/data/graph-cache/${OSM_REGION:-podkarpackie}"
+      REGION: "${OSM_REGION:-poland}"
+      OSM_PBF_PATH: "/app/data/osm/${OSM_REGION:-poland}-latest.osm.pbf"
+      GRAPH_CACHE_DIR: "/app/data/graph-cache/${OSM_REGION:-poland}"
       ELEVATION_CACHE_DIR: "/app/data/elevation"
-      JAVA_OPTS: "${BACKEND_JAVA_OPTS:--Xms512m -Xmx2g}"
+      DATA_ACCESS: "${DATA_ACCESS:-MMAP}"
+      JAVA_OPTS: "${BACKEND_JAVA_OPTS:--Xms1g -Xmx6g}"
     volumes:
       - ../data:/app/data
     ports:
@@ -22,8 +23,8 @@ services:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8080/api/health || exit 1"]
       interval: 15s
       timeout: 5s
-      start_period: 90s
-      retries: 5
+      start_period: 900s
+      retries: 10
 
   frontend:
     build:

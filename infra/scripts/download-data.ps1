@@ -1,21 +1,21 @@
 ﻿<#
 .SYNOPSIS
-    Pobiera wyciąg OSM (.osm.pbf) z Geofabrik do katalogu data/osm/.
+    Downloads an OSM extract (.osm.pbf) from Geofabrik into data/osm/.
 
 .DESCRIPTION
-    Domyślnie pobiera województwo podkarpackie (podkarpackie-latest.osm.pbf).
-    Aby pobrać całą Polskę, przekaż -Region poland.
-    Pomija pobieranie, jeśli plik już istnieje, chyba że podano -Force.
+    Defaults to all of Poland (poland-latest.osm.pbf).
+    Pass -Region podkarpackie (or any Polish voivodeship) for a smaller regional extract.
+    Skips downloading if the file already exists unless -Force is passed.
 
 .EXAMPLE
     .\infra\scripts\download-data.ps1
-    .\infra\scripts\download-data.ps1 -Region poland
-    .\infra\scripts\download-data.ps1 -Region podkarpackie -Force
+    .\infra\scripts\download-data.ps1 -Region podkarpackie
+    .\infra\scripts\download-data.ps1 -Region poland -Force
 #>
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [string]$Region = "podkarpackie",
+    [string]$Region = "poland",
 
     [switch]$Force
 )
