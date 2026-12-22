@@ -1,0 +1,19 @@
+# RoutePlanner — API-only Caddy reverse proxy for Oracle Cloud (paired with Vercel frontend)
+# Set API_DOMAIN (e.g. routeplanner-api.duckdns.org or api.yourdomain.com) to enable automatic
+# Let's Encrypt HTTPS. CORS headers are managed by the Kotlin/Javalin backend (CORS_ALLOWED_ORIGINS)
+# so Caddy does not duplicate Access-Control-* headers.
+
+{$API_DOMAIN::80} {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	reverse_proxy {$BACKEND_UPSTREAM:backend:8080} {
+		header_up X-Real-IP {remote_host}
+	}
+}

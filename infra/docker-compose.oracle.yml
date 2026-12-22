@@ -1,0 +1,60 @@
+name: routeplanner-oracle
+
+# API-only production stack for Oracle Cloud Always Free (ARM64 Ampere A1)
+# paired with the static PWA frontend hosted on Vercel.
+#
+# Usage:
+#   cp infra/.env.oracle.example infra/.env.oracle
+#   # edit infra/.env.oracle (set API_DOMAIN, OSM_REGION, CORS_ALLOWED_ORIGINS)
+#   docker compose --env-file infra/.env.oracle -f infra/docker-compose.oracle.yml up -d --build
+
+services:
+  backend:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.backend
+    container_name: routeplanner-backend
+    environment:
+      PORT: "8080"
+      REGION: "${OSM_REGION:-podkarpackie}"
+      OSM_PBF_PATH: "/app/data/osm/${OSM_REGION:-podkarpackie}-latest.osm.pbf"
+      OSM_PBF_URL: "${OSM_PBF_URL:-}"
+      AUTO_DOWNLOAD_OSM: "${AUTO_DOWNLOAD_OSM:-true}"
+      GRAPH_CACHE_DIR: "/app/data/graph-cache/${OSM_REGION:-podkarpackie}"
+      ELEVATION_CACHE_DIR: "/app/data/elevation"
+      ENABLE_ELEVATION: "${ENABLE_ELEVATION:-true}"
+      CORS_ALLOWED_ORIGINS: "${CORS_ALLOWED_ORIGINS:-*}"
+      JAVA_OPTS: "${BACKEND_JAVA_OPTS:--Xms1g -Xmx6g}"
+    volumes:
+      - ../data:/app/data
+    expose:
+      - "8080"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/api/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 300s
+      retries: 10
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: routeplanner-caddy
+    environment:
+      API_DOMAIN: "${API_DOMAIN:-:80}"
+      BACKEND_UPSTREAM: "backend:8080"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile.api:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

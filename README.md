@@ -82,8 +82,10 @@ On first startup, GraphHopper imports the OSM extract and prepares Landmarks in 
 | `PORT` | `8080` | HTTP server port |
 | `REGION` | `podkarpackie` | Active OSM region identifier (used for `/api/health` and default paths) |
 | `OSM_PBF_PATH` | `../data/osm/<region>-latest.osm.pbf` | Path to the `.osm.pbf` extract |
+| `AUTO_DOWNLOAD_OSM` | `true` *(Docker)* | Automatically downloads the Geofabrik PBF on first container boot if missing |
 | `GRAPH_CACHE_DIR` | `../data/graph-cache/<region>` | Per-region GraphHopper graph cache directory |
 | `ELEVATION_CACHE_DIR` | `../data/elevation` | Local DEM elevation tile cache directory |
+| `CORS_ALLOWED_ORIGINS` | `*` | Comma-separated allowed CORS origins (e.g. `https://routeplanner.vercel.app`) |
 
 #### API Examples
 
@@ -167,6 +169,9 @@ Then start the stack:
 ```bash
 docker compose -f infra/docker-compose.yml up -d --build
 ```
+
+### Free Cloud Deployment: Oracle Cloud Always Free (ARM64) + Vercel
+To host the API on an **Oracle Cloud Always Free Ampere A1 (ARM64)** VM with automatic Let's Encrypt HTTPS (`infra/docker-compose.oracle.yml` + `infra/Caddyfile.api`) and the static PWA frontend on **Vercel**, follow the step-by-step guide in [docs/DEPLOY_ORACLE_VERCEL.md](docs/DEPLOY_ORACLE_VERCEL.md).
 
 ---
 

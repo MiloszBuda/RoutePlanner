@@ -30,22 +30,28 @@ RUN apt-get update \
 WORKDIR /app
 
 COPY --from=builder /app/dist /app
+COPY infra/scripts/backend-entrypoint.sh /app/entrypoint.sh
 
-# Create mount point for OSM PBF, GraphHopper cache, and DEM elevation cache
-RUN mkdir -p /app/data/osm /app/data/graph-cache /app/data/elevation
+# Normalize line endings, mark entrypoint executable, and create data mount directories
+RUN sed -i 's/\r$//' /app/entrypoint.sh \
+    && chmod +x /app/entrypoint.sh \
+    && mkdir -p /app/data/osm /app/data/graph-cache /app/data/elevation
 
 ENV PORT=8080 \
     REGION=podkarpackie \
     OSM_PBF_PATH=/app/data/osm/podkarpackie-latest.osm.pbf \
+    AUTO_DOWNLOAD_OSM=true \
     GRAPH_CACHE_DIR=/app/data/graph-cache/podkarpackie \
     ELEVATION_CACHE_DIR=/app/data/elevation \
+    CORS_ALLOWED_ORIGINS=* \
     JAVA_OPTS="-Xms512m -Xmx2g"
 
 EXPOSE 8080
 
 VOLUME ["/app/data"]
 
-HEALTHCHECK --interval=15s --timeout=5s --start-period=90s --retries=5 \
+# Generous start-period to accommodate first-boot OSM download and GraphHopper import
+HEALTHCHECK --interval=15s --timeout=5s --start-period=300s --retries=10 \
     CMD curl -fsS "http://localhost:${PORT}/api/health" || exit 1
 
-ENTRYPOINT ["/app/bin/routeplanner-backend"]
+ENTRYPOINT ["/app/entrypoint.sh"]
