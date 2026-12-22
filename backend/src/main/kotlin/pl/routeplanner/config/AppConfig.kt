@@ -10,7 +10,8 @@ data class AppConfig(
     val graphCacheDir: Path,
     val elevationCacheDir: Path,
     val enableElevation: Boolean,
-    val photonBaseUrl: String
+    val photonBaseUrl: String,
+    val corsAllowedOrigins: List<String> = listOf("*")
 ) {
     companion object {
         fun fromEnv(): AppConfig {
@@ -37,6 +38,7 @@ data class AppConfig(
             } ?: true
             val photonBaseUrl = System.getenv("PHOTON_BASE_URL")?.ifBlank { null }
                 ?: "https://photon.komoot.io/api"
+            val corsAllowedOrigins = parseCorsAllowedOrigins(System.getenv("CORS_ALLOWED_ORIGINS"))
 
             return AppConfig(
                 port = port,
@@ -45,8 +47,21 @@ data class AppConfig(
                 graphCacheDir = graphCacheDir,
                 elevationCacheDir = elevationCacheDir,
                 enableElevation = enableElevation,
-                photonBaseUrl = photonBaseUrl
+                photonBaseUrl = photonBaseUrl,
+                corsAllowedOrigins = corsAllowedOrigins
             )
+        }
+
+        fun parseCorsAllowedOrigins(raw: String?): List<String> {
+            if (raw.isNullOrBlank()) return listOf("*")
+            val parsed = raw.split(",")
+                .map { it.trim().trimEnd('/') }
+                .filter { it.isNotBlank() }
+                .distinct()
+            if (parsed.isEmpty() || parsed.contains("*")) {
+                return listOf("*")
+            }
+            return parsed
         }
 
         private fun resolvePath(envVar: String, candidates: List<String>, defaultFallback: String): Path {
