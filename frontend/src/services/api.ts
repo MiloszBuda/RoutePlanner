@@ -18,6 +18,17 @@ export class ApiError extends Error {
   }
 }
 
+export function getApiBaseUrl(override?: string): string {
+  const raw = override !== undefined ? override : (import.meta.env.VITE_API_BASE_URL ?? '');
+  return raw.trim().replace(/\/+$/, '');
+}
+
+export function buildApiUrl(path: string, baseOverride?: string): string {
+  const base = getApiBaseUrl(baseOverride);
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  return `${base}${normalizedPath}`;
+}
+
 async function parseError(res: Response): Promise<ApiError> {
   let body: ApiErrorBody = {};
   try {
@@ -53,7 +64,7 @@ async function parseJsonSafe<T>(res: Response): Promise<T> {
 }
 
 export async function fetchHealth(signal?: AbortSignal): Promise<HealthResponse> {
-  const res = await fetch('/api/health', { signal });
+  const res = await fetch(buildApiUrl('/api/health'), { signal });
   if (!res.ok) {
     throw await parseError(res);
   }
@@ -70,7 +81,7 @@ export async function geocodeSearch(
     params.set('lat', bias.lat.toFixed(5));
     params.set('lng', bias.lng.toFixed(5));
   }
-  const res = await fetch(`/api/geocode?${params.toString()}`, { signal });
+  const res = await fetch(buildApiUrl(`/api/geocode?${params.toString()}`), { signal });
   if (!res.ok) {
     throw await parseError(res);
   }
@@ -81,7 +92,7 @@ export async function computeRoutes(
   request: RouteRequest,
   signal?: AbortSignal,
 ): Promise<RouteResponse> {
-  const res = await fetch('/api/routes', {
+  const res = await fetch(buildApiUrl('/api/routes'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
